@@ -11,8 +11,8 @@ import {
 import { PiArrowUpRightBold, PiCodeBold } from "react-icons/pi";
 
 import User from "./User";
+import type { UserInfo } from "./cocode";
 import languages from "./languages.json";
-import type { UserInfo } from "./rustpad";
 
 export type SidebarProps = {
   language: string;

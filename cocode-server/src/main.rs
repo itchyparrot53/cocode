@@ -1,5 +1,5 @@
 use log::info;
-use rustpad_server::{database::Database, server_with_handle, Limits, ServerConfig};
+use cocode_server::{database::Database, server_with_handle, Limits, ServerConfig};
 
 /// Reads an environment variable, falling back to a default when unset.
 fn env_or<T: std::str::FromStr>(name: &str, default: T) -> T {

@@ -1,4 +1,4 @@
-//! Eventually consistent server-side logic for Rustpad.
+//! Eventually consistent server-side logic for CoCode.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -49,7 +49,7 @@ impl Default for Limits {
 }
 
 /// The main object representing a collaborative session.
-pub struct Rustpad {
+pub struct Pad {
     /// State modified by critical sections of the code.
     state: RwLock<State>,
     /// Incremented to obtain unique user IDs.
@@ -173,7 +173,7 @@ impl From<ServerMsg> for Message {
     }
 }
 
-impl Default for Rustpad {
+impl Default for Pad {
     fn default() -> Self {
         Self::new(Limits::default())
     }
@@ -191,7 +191,7 @@ fn op_weight(operation: &OperationSeq) -> usize {
         .sum()
 }
 
-impl Rustpad {
+impl Pad {
     /// Create an empty document with the given limits.
     pub fn new(limits: Limits) -> Self {
         let (tx, _) = broadcast::channel(256);
@@ -210,15 +210,15 @@ impl Rustpad {
 
     /// Create a document from persisted contents.
     pub fn from_persisted(document: PersistedDocument, limits: Limits) -> Self {
-        let rustpad = Self::new(limits);
+        let pad = Self::new(limits);
         {
-            let mut state = rustpad.state.write();
+            let mut state = pad.state.write();
             state.text = document.text;
             state.language = document.language;
             // Revision 0 means "never edited"; a loaded document has history.
             state.base_revision = 1;
         }
-        rustpad
+        pad
     }
 
     /// Handle a connection from a WebSocket.
@@ -288,7 +288,7 @@ impl Rustpad {
         self.notify.notify_waiters();
     }
 
-    /// Returns if this Rustpad object has been killed.
+    /// Returns if this Pad object has been killed.
     pub fn killed(&self) -> bool {
         self.killed.load(Ordering::Relaxed)
     }

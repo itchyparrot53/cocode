@@ -1,10 +1,10 @@
+import { OpSeq } from "cocode-wasm";
 import debounce from "lodash.debounce";
 import type {
   IDisposable,
   IPosition,
   editor,
 } from "monaco-editor/esm/vs/editor/editor.api";
-import { OpSeq } from "rustpad-wasm";
 
 /** Something the user should be told about. */
 export type Notice =
@@ -18,8 +18,8 @@ export type Notice =
    */
   | { type: "conflict"; localText: string };
 
-/** Options passed in to the Rustpad constructor. */
-export type RustpadOptions = {
+/** Options passed in to the CoCode constructor. */
+export type CoCodeOptions = {
   readonly uri: string;
   readonly editor: editor.IStandaloneCodeEditor;
   readonly onConnected?: () => void;
@@ -42,8 +42,8 @@ const SURROGATE = /[\uD800-\uDFFF]/;
 const RECONNECT_BASE_MS = 500;
 const RECONNECT_MAX_MS = 15000;
 
-/** Browser client for Rustpad. */
-class Rustpad {
+/** Browser client for a CoCode pad. */
+class CoCode {
   private ws?: WebSocket;
   private connecting?: boolean;
   private disposed = false;
@@ -85,7 +85,7 @@ class Rustpad {
   private ignoreChanges: boolean = false;
   private oldDecorations: string[] = [];
 
-  constructor(readonly options: RustpadOptions) {
+  constructor(readonly options: CoCodeOptions) {
     this.model = options.editor.getModel()!;
     this.setLastValue(this.model.getValue());
     // Don't allow edits until we have the server's copy of the document.
@@ -128,7 +128,7 @@ class Rustpad {
     this.tryConnect();
   }
 
-  /** Destroy this Rustpad instance and close any sockets. */
+  /** Destroy this client and close any sockets. */
   dispose() {
     this.disposed = true;
     window.clearTimeout(this.reconnectTimer);
@@ -797,4 +797,4 @@ function generateCssStyles(hue: number) {
   }
 }
 
-export default Rustpad;
+export default CoCode;
