@@ -40,6 +40,8 @@ export type CoCodeOptions = {
   /** Called when the password prompt is no longer needed. */
   readonly onAuthenticated?: () => void;
   readonly onLockChange?: (state: LockState) => void;
+  /** Called whenever the pad is in sync with the server and editable. */
+  readonly onReady?: () => void;
   /** Key under which this tab remembers the pad's password. */
   readonly passwordKey: string;
 };
@@ -420,6 +422,7 @@ class CoCode {
     // The server ignores these until we're authenticated, so (re)send them.
     this.sendInfo();
     this.sendCursorData();
+    this.options.onReady?.();
 
     if (this.forceAdopt) {
       // Our last edit was rejected; take the server's copy as-is.

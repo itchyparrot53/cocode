@@ -11,6 +11,7 @@ import {
   Input,
   Link,
   Text,
+  useBreakpointValue,
   useColorMode,
   useColorModeValue,
 } from "@chakra-ui/react";
@@ -38,6 +39,7 @@ function Home() {
   const [joinValue, setJoinValue] = useState("");
   const [joinError, setJoinError] = useState(false);
   const errorColor = useColorModeValue("red.600", "red.300");
+  const mascotSize = useBreakpointValue({ base: 8, md: 10, lg: 12 }) ?? 10;
 
   function handleJoin(event: FormEvent) {
     event.preventDefault();
@@ -81,13 +83,16 @@ function Home() {
 
       <Box as="main" maxW="1240px" mx="auto" px={{ base: 5, md: 8 }}>
         {/* Above the preview's glow, which extends upward behind the CTAs. */}
-        <Grid pt={{ base: 8, md: 16 }} position="relative" zIndex={1}>
+        <Box
+          pt={{ base: 6, md: 10 }}
+          position="relative"
+          zIndex={1}
+          textAlign="center"
+        >
           <Mascot
-            cols={40}
-            fontSize="7px"
-            fontWeight={600}
-            mb={6}
-            display={{ base: "block", lg: "none" }}
+            cols={48}
+            fontSize={mascotSize}
+            mb={{ base: 4, md: 6 }}
             className="rise"
           />
           <Box>
@@ -122,6 +127,7 @@ function Home() {
               fontSize={{ base: "md", md: "lg" }}
               color="muted"
               maxW="44ch"
+              mx="auto"
               lineHeight={1.55}
             >
               Open a pad and send the link. Everyone edits the same code in real
@@ -135,6 +141,8 @@ function Home() {
               gap={{ base: 6, md: 4 }}
               direction={{ base: "column", md: "row" }}
               align={{ base: "stretch", md: "flex-end" }}
+              justify="center"
+              textAlign="left"
             >
               <Button
                 variant="primary"
@@ -213,7 +221,7 @@ function Home() {
               </Box>
             </Flex>
           </Box>
-        </Grid>
+        </Box>
 
         <Preview />
 
@@ -399,17 +407,6 @@ function Preview() {
           loading="eager"
         />
       </Box>
-      {/* Coco stands on the window, in the space beside the headline. */}
-      <Mascot
-        cols={52}
-        fontSize="12px"
-        fontWeight={600}
-        position="absolute"
-        bottom="calc(100% - 2.6em)"
-        right={{ lg: "5%", xl: "7%" }}
-        zIndex={1}
-        display={{ base: "none", lg: "block" }}
-      />
     </Box>
   );
 }
