@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="CoCode mark">
+<g transform="translate(0 0)">
+  <rect x="16.00" y="40.00" width="224.00" height="200.00" rx="72.00" fill="#17171b"/>
+  <circle cx="184.00" cy="28.80" r="20.80" fill="#c6f36b"/>
+  <rect x="80.00" y="96.00" width="28.80" height="64.00" rx="9.60" fill="#c6f36b"/>
+  <rect x="147.20" y="96.00" width="28.80" height="64.00" rx="9.60" fill="#c6f36b"/>
+  <rect x="100.00" y="184.00" width="56.00" height="16.00" rx="8.00" fill="#c6f36b"/>
+</g>
+</svg>
