@@ -3,9 +3,9 @@
 use std::time::Duration;
 
 use anyhow::Result;
+use cocode_server::{server, ServerConfig};
 use common::*;
 use operational_transform::OperationSeq;
-use cocode_server::{server, ServerConfig};
 use serde_json::json;
 use tokio::time;
 

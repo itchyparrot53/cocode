@@ -3,10 +3,10 @@
 use std::time::Duration;
 
 use anyhow::{anyhow, Result};
+use cocode_server::{server, Limits, ServerConfig};
 use common::*;
 use log::info;
 use operational_transform::OperationSeq;
-use cocode_server::{server, Limits, ServerConfig};
 use serde_json::{json, Value};
 use tokio::time::Instant;
 
@@ -109,7 +109,10 @@ async fn test_large_document() -> Result<()> {
     // The oversized edit is rejected with a reason, and the client is
     // resynchronized instead of being disconnected.
     let msg = client.recv().await?;
-    assert_eq!(msg, json!({ "Reject": { "TooLarge": { "max": 256 * 1024 } } }));
+    assert_eq!(
+        msg,
+        json!({ "Reject": { "TooLarge": { "max": 256 * 1024 } } })
+    );
     assert_eq!(client.recv_snapshot().await?, (1, "a".repeat(5000)));
 
     // Normal editing continues on the same connection.

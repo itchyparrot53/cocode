@@ -1,15 +1,24 @@
 {
   "name": "cocode",
-  "type": "module",
   "version": "0.1.0",
+  "description": "Write code together in your browser. Self-hosted, real-time, no accounts.",
   "private": true,
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/itchyparrot53/cocode.git"
+  },
+  "homepage": "https://github.com/itchyparrot53/cocode#readme",
+  "bugs": "https://github.com/itchyparrot53/cocode/issues",
   "scripts": {
     "dev": "vite",
     "check": "tsc",
     "build": "vite build",
     "serve": "vite preview",
     "format": "prettier --write .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "brand": "node scripts/brand-assets.ts"
   },
   "dependencies": {
     "@chakra-ui/react": "^2.10.4",

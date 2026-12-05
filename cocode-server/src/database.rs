@@ -140,6 +140,12 @@ ON CONFLICT(id) DO UPDATE SET
         Ok(result.rows_affected())
     }
 
+    /// Checks that the database answers queries.
+    pub async fn ping(&self) -> Result<()> {
+        sqlx::query("SELECT 1").execute(&self.pool).await?;
+        Ok(())
+    }
+
     /// Count the number of documents in the database.
     pub async fn count(&self) -> Result<usize> {
         let row: (i64,) = sqlx::query_as("SELECT count(*) FROM document")

@@ -10,3 +10,4 @@ Dockerfile
 .env
 README.md
 cocode-wasm/pkg-node
+cocode-wasm/pkg

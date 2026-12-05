@@ -8,3 +8,9 @@ dist
 
 .vscode
 pkg-node
+
+# Local configuration (see .env.example)
+.env
+
+# Local tool state
+.gstack

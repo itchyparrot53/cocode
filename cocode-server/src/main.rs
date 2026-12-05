@@ -1,5 +1,5 @@
-use log::info;
 use cocode_server::{database::Database, server_with_handle, Limits, ServerConfig};
+use log::info;
 
 /// Reads an environment variable, falling back to a default when unset.
 fn env_or<T: std::str::FromStr>(name: &str, default: T) -> T {
@@ -61,7 +61,11 @@ async fn main() {
 
     let (filter, handle) = server_with_handle(config);
     // Coco says hello.
-    eprintln!("{}\n  CoCode is listening on port {}\n", include_str!("banner.txt"), port);
+    eprintln!(
+        "{}\n  CoCode is listening on port {}\n",
+        include_str!("banner.txt"),
+        port
+    );
     info!("listening on port {}", port);
     tokio::select! {
         _ = warp::serve(filter).run(([0, 0, 0, 0], port)) => {}
