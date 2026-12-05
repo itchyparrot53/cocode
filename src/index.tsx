@@ -1,7 +1,6 @@
 import { ChakraProvider, ColorModeScript } from "@chakra-ui/react";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
-import "cocode-wasm";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 

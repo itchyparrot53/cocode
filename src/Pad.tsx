@@ -27,6 +27,7 @@ import Sidebar from "./Sidebar";
 import { Avatar } from "./User";
 import CoCode, { AuthError, LockState, Notice, UserInfo } from "./cocode";
 import languages from "./languages.json";
+import "./monacoSetup";
 import { DARK_THEME, LIGHT_THEME, defineThemes } from "./monacoThemes";
 import { generateName, isLegacyName } from "./names";
 import { useRecentPads } from "./recentPads";
@@ -368,7 +369,14 @@ function Pad({ id }: PadProps) {
               hideCursorInOverviewRuler: true,
               padding: { bottom: 24 },
             }}
-            onMount={(editor) => setEditor(editor)}
+            onMount={(editor) => {
+              setEditor(editor);
+              // A handle for manual and automated testing in development.
+              if (import.meta.env.DEV) {
+                (window as unknown as { cocodeEditor: unknown }).cocodeEditor =
+                  editor;
+              }
+            }}
           />
         </Box>
       </Flex>
