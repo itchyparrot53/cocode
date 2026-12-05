@@ -17,25 +17,21 @@ import { useEffect, useRef, useState } from "react";
 import { PiLinkBold, PiMoonBold, PiSunBold } from "react-icons/pi";
 import useLocalStorageState from "use-local-storage-state";
 
-import rustpadRaw from "../rustpad-server/src/rustpad.rs?raw";
+import exampleCode from "../cocode-server/src/pad.rs?raw";
 import ConnectionStatus, { Connection } from "./ConnectionStatus";
 import ReadCodeConfirm from "./ReadCodeConfirm";
 import Sidebar from "./Sidebar";
 import { Avatar } from "./User";
-import animals from "./animals.json";
+import CoCode, { Notice, UserInfo } from "./cocode";
 import languages from "./languages.json";
 import { DARK_THEME, LIGHT_THEME, defineThemes } from "./monacoThemes";
+import { generateName, isLegacyName } from "./names";
 import { useRecentPads } from "./recentPads";
-import Rustpad, { Notice, UserInfo } from "./rustpad";
 
 function getWsUri(id: string) {
   const url = new URL(`api/socket/${id}`, window.location.href);
   url.protocol = url.protocol == "https:" ? "wss:" : "ws:";
   return url.href;
-}
-
-function generateName() {
-  return "Anonymous " + animals[Math.floor(Math.random() * animals.length)];
 }
 
 function generateHue() {
@@ -63,17 +59,23 @@ function Pad({ id }: PadProps) {
     defaultValue: generateHue,
   });
   const [editor, setEditor] = useState<editor.IStandaloneCodeEditor>();
-  const rustpad = useRef<Rustpad>();
+  const client = useRef<CoCode>();
   const { touch } = useRecentPads();
   const [readCodeConfirmOpen, setReadCodeConfirmOpen] = useState(false);
 
   const documentUrl = `${window.location.origin}${window.location.pathname}#${id}`;
 
+  // Replace automatic names from the old "Anonymous Animal" scheme.
   useEffect(() => {
-    document.title = `${id} | Rustpad`;
+    if (isLegacyName(name)) setName(generateName());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    document.title = `${id} | CoCode`;
     touch(id);
     return () => {
-      document.title = "Rustpad";
+      document.title = "CoCode";
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
@@ -83,7 +85,7 @@ function Pad({ id }: PadProps) {
       const model = editor.getModel()!;
       model.setValue("");
       model.setEOL(0); // LF
-      rustpad.current = new Rustpad({
+      client.current = new CoCode({
         uri: getWsUri(id),
         editor,
         onConnected: () => setConnection("connected"),
@@ -97,22 +99,22 @@ function Pad({ id }: PadProps) {
         onChangeUsers: setUsers,
       });
       return () => {
-        rustpad.current?.dispose();
-        rustpad.current = undefined;
+        client.current?.dispose();
+        client.current = undefined;
       };
     }
   }, [id, editor, toast, setUsers]);
 
   useEffect(() => {
     if (connection === "connected") {
-      rustpad.current?.setInfo({ name, hue });
+      client.current?.setInfo({ name, hue });
     }
   }, [connection, name, hue]);
 
   function handleLanguageChange(language: string) {
     setLanguage(language);
     touch(id, language);
-    if (rustpad.current?.setLanguage(language)) {
+    if (client.current?.setLanguage(language)) {
       toast({
         title: "Language updated",
         description: (
@@ -155,7 +157,7 @@ function Pad({ id }: PadProps) {
 
       model.pushEditOperations(
         editor.getSelections(),
-        [{ range, text: rustpadRaw }],
+        [{ range, text: exampleCode }],
         () => null,
       );
       editor.setPosition({ column: 0, lineNumber: 0 });
@@ -186,7 +188,7 @@ function Pad({ id }: PadProps) {
             fontSize="17px"
             _hover={{ textDecoration: "none", opacity: 0.7 }}
           >
-            Rustpad
+            CoCode
           </Link>
           <Text color="faint" aria-hidden>
             /

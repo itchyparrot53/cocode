@@ -1,7 +1,7 @@
 import type { Monaco } from "@monaco-editor/react";
 
-export const LIGHT_THEME = "rustpad-light";
-export const DARK_THEME = "rustpad-dark";
+export const LIGHT_THEME = "cocode-light";
+export const DARK_THEME = "cocode-dark";
 
 /** Registers editor themes that match the app's light and dark palettes. */
 export function defineThemes(monaco: Monaco) {

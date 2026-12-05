@@ -17,7 +17,7 @@ import {
 import { useRef } from "react";
 import { PiPaletteBold, PiPencilSimpleBold } from "react-icons/pi";
 
-import { UserInfo } from "./rustpad";
+import { UserInfo } from "./cocode";
 
 /** A user's initial in their cursor colour. */
 export function Avatar({

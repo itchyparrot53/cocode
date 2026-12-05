@@ -17,7 +17,6 @@ import {
 import { FormEvent, useState } from "react";
 import {
   PiArrowRightBold,
-  PiArrowUpRightBold,
   PiMoonBold,
   PiSunBold,
   PiXBold,
@@ -60,20 +59,9 @@ function Home() {
         justify="space-between"
       >
         <Text fontWeight={600} letterSpacing="-0.03em" fontSize="19px">
-          Rustpad
+          CoCode
         </Text>
         <HStack spacing={1}>
-          <Button
-            as="a"
-            href="https://github.com/ekzhang/rustpad"
-            target="_blank"
-            rel="noreferrer"
-            size="sm"
-            variant="ghost"
-            rightIcon={<Icon as={PiArrowUpRightBold} boxSize={3} />}
-          >
-            Source
-          </Button>
           <IconButton
             size="sm"
             variant="ghost"
@@ -376,12 +364,12 @@ function Preview() {
             fontSize="xs"
             color="faint"
           >
-            rustpad
+            cocode
           </Text>
         </Flex>
         <Image
           src={src}
-          alt="A Rustpad pad with Rust code, the list of people editing, and the language picker."
+          alt="A CoCode pad with Rust code, the list of people editing, and the language picker."
           w="full"
           aspectRatio={1440 / 860}
           objectFit="cover"

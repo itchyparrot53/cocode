@@ -1,4 +1,4 @@
-//! Server backend for the Rustpad collaborative text editor.
+//! Server backend for the CoCode collaborative text editor.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -14,11 +14,11 @@ use tokio::time;
 use warp::{filters::BoxedFilter, http::StatusCode, ws::Ws, Filter, Rejection, Reply};
 
 use crate::database::Database;
-pub use crate::rustpad::{Limits, Rustpad};
+pub use crate::pad::{Limits, Pad};
 
 pub mod database;
 mod ot;
-mod rustpad;
+mod pad;
 
 /// An entry stored in the global server map.
 ///
@@ -26,18 +26,18 @@ mod rustpad;
 /// background task once it has no connections and has been idle for the
 /// configured expiry, to avoid server memory usage growing without bound.
 struct Document {
-    rustpad: Arc<Rustpad>,
+    pad: Arc<Pad>,
 }
 
 impl Document {
-    fn new(rustpad: Arc<Rustpad>) -> Self {
-        Self { rustpad }
+    fn new(pad: Arc<Pad>) -> Self {
+        Self { pad }
     }
 }
 
 impl Drop for Document {
     fn drop(&mut self) {
-        self.rustpad.kill();
+        self.pad.kill();
     }
 }
 
@@ -104,18 +104,18 @@ pub struct ServerHandle {
 impl ServerHandle {
     /// Disconnects all clients and persists every changed document.
     pub async fn shutdown(&self) {
-        let documents: Vec<(String, Arc<Rustpad>)> = self
+        let documents: Vec<(String, Arc<Pad>)> = self
             .state
             .documents
             .iter()
-            .map(|entry| (entry.key().clone(), Arc::clone(&entry.rustpad)))
+            .map(|entry| (entry.key().clone(), Arc::clone(&entry.pad)))
             .collect();
         info!("shutting down, flushing {} documents", documents.len());
-        for (id, rustpad) in documents {
-            rustpad.kill();
+        for (id, pad) in documents {
+            pad.kill();
             if let Some(db) = &self.state.database {
-                if rustpad.version() > 0 {
-                    if let Err(e) = db.store(&id, &rustpad.snapshot()).await {
+                if pad.version() > 0 {
+                    if let Err(e) = db.store(&id, &pad.snapshot()).await {
                         error!("when persisting document {} on shutdown: {}", id, e);
                     }
                 }
@@ -203,9 +203,9 @@ async fn socket_handler(
     let existing = state
         .documents
         .get(&id)
-        .map(|doc| Arc::clone(&doc.rustpad));
-    let rustpad = match existing {
-        Some(rustpad) => rustpad,
+        .map(|doc| Arc::clone(&doc.pad));
+    let pad = match existing {
+        Some(pad) => pad,
         None => {
             if state.documents.len() >= state.max_documents {
                 warn!("refusing to create document {}: too many documents", id);
@@ -219,17 +219,17 @@ async fn socket_handler(
             };
             match state.documents.entry(id.clone()) {
                 // Another connection created the document while we were loading.
-                Entry::Occupied(e) => Arc::clone(&e.get().rustpad),
+                Entry::Occupied(e) => Arc::clone(&e.get().pad),
                 Entry::Vacant(e) => {
-                    let rustpad = Arc::new(match loaded {
-                        Some(doc) => Rustpad::from_persisted(doc, state.limits),
-                        None => Rustpad::new(state.limits),
+                    let pad = Arc::new(match loaded {
+                        Some(doc) => Pad::from_persisted(doc, state.limits),
+                        None => Pad::new(state.limits),
                     });
                     if let Some(db) = &state.database {
-                        tokio::spawn(persister(id, Arc::clone(&rustpad), db.clone()));
+                        tokio::spawn(persister(id, Arc::clone(&pad), db.clone()));
                     }
-                    e.insert(Document::new(Arc::clone(&rustpad)));
-                    rustpad
+                    e.insert(Document::new(Arc::clone(&pad)));
+                    pad
                 }
             }
         }
@@ -240,7 +240,7 @@ async fn socket_handler(
     let max_message = (state.limits.max_doc_chars * 6 + (64 << 10)).max(1 << 20);
     let ws = ws.max_message_size(max_message).max_frame_size(max_message);
     Ok(Box::new(ws.on_upgrade(|socket| async move {
-        rustpad.on_connection(socket).await
+        pad.on_connection(socket).await
     })))
 }
 
@@ -252,9 +252,9 @@ async fn text_handler(id: String, state: ServerState) -> Result<Box<dyn Reply>, 
     let existing = state
         .documents
         .get(&id)
-        .map(|doc| Arc::clone(&doc.rustpad));
+        .map(|doc| Arc::clone(&doc.pad));
     Ok(Box::new(match existing {
-        Some(rustpad) => rustpad.text(),
+        Some(pad) => pad.text(),
         None => {
             if let Some(db) = &state.database {
                 db.load(&id)
@@ -295,8 +295,8 @@ async fn cleaner(state: ServerState, expiry_days: u32) {
         time::sleep(HOUR).await;
         let mut keys = Vec::new();
         for entry in &*state.documents {
-            let rustpad = &entry.rustpad;
-            if rustpad.connections() == 0 && rustpad.idle_time() > expiry {
+            let pad = &entry.pad;
+            if pad.connections() == 0 && pad.idle_time() > expiry {
                 keys.push(entry.key().clone());
             }
         }
@@ -306,7 +306,7 @@ async fn cleaner(state: ServerState, expiry_days: u32) {
         for key in keys {
             // Re-check under the entry lock in case someone just connected.
             state.documents.remove_if(&key, |_, doc| {
-                doc.rustpad.connections() == 0 && doc.rustpad.idle_time() > expiry
+                doc.pad.connections() == 0 && doc.pad.idle_time() > expiry
             });
         }
     }
@@ -316,16 +316,16 @@ const PERSIST_INTERVAL: Duration = Duration::from_secs(3);
 const PERSIST_INTERVAL_JITTER: Duration = Duration::from_secs(1);
 
 /// Persists changed documents after a fixed time interval.
-async fn persister(id: String, rustpad: Arc<Rustpad>, db: Database) {
+async fn persister(id: String, pad: Arc<Pad>, db: Database) {
     let mut last_version = 0;
-    while !rustpad.killed() {
+    while !pad.killed() {
         let interval = PERSIST_INTERVAL
             + rand::thread_rng().gen_range(Duration::ZERO..=PERSIST_INTERVAL_JITTER);
         time::sleep(interval).await;
-        let version = rustpad.version();
+        let version = pad.version();
         if version > last_version {
             log::debug!("persisting version {} for id = {}", version, id);
-            if let Err(e) = db.store(&id, &rustpad.snapshot()).await {
+            if let Err(e) = db.store(&id, &pad.snapshot()).await {
                 error!("when persisting document {}: {}", id, e);
             } else {
                 last_version = version;

@@ -6,7 +6,7 @@ use anyhow::Result;
 use common::*;
 use log::info;
 use operational_transform::OperationSeq;
-use rustpad_server::{server, ServerConfig};
+use cocode_server::{server, ServerConfig};
 use serde_json::json;
 use tokio::time;
 
