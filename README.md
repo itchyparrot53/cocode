@@ -1,5 +1,29 @@
 # CoCode
 
+```
+                       ** *
+                      *@@*
+                      +-.+
+                      *-
+                      :..
+               :     .-  +   *+
+            :=x#####%##%###%%x=:
+          .*#@######@@####%%####+:
+        +.*@@#x:   =%##%=   :x###*.+
+         :x#@#x:  *-%##x-   :x#@#x:
+        .:x#@@x:  +-%##%-+  :*#@%*:
+         :x#@#x:   -%##%-+  :x###*:
+         :x@###%xxx*xxx**xx*%####*:
+          =#@@@#@%+  *.  +###@#%%=
+         ++-*%####%%%%%%%%###%x+:*
+             -x%%x+=-====+x%%+-
+           *.-x%#%=    : -x#%x-
+              :-=:        :--.+ .
+```
+
+Meet **Coco**, our mascot: a little terminal creature with cursor eyes and a
+prompt for a mouth. On the site, Coco blinks, breathes and watches your pointer.
+
 **CoCode** is a collaborative code editor for the browser. Open a pad, share the
 link, and everyone edits the same code in real time, with no account needed.
 

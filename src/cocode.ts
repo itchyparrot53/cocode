@@ -284,6 +284,10 @@ class CoCode {
     this.live = false;
     this.awaitingAuth = true;
     this.knownLocked = true;
+    if (!this.locked) {
+      this.locked = true;
+      this.emitLockState();
+    }
     this.options.editor.updateOptions({ readOnly: true });
     // Forget who's here until we're let back in.
     this.users = {};

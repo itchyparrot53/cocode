@@ -23,6 +23,7 @@ import {
   PiXBold,
 } from "react-icons/pi";
 
+import Mascot from "./mascot/Mascot";
 import { timeAgo, useRecentPads } from "./recentPads";
 import { generateId, parsePadInput } from "./useHash";
 
@@ -80,129 +81,139 @@ function Home() {
 
       <Box as="main" maxW="1240px" mx="auto" px={{ base: 5, md: 8 }}>
         {/* Above the preview's glow, which extends upward behind the CTAs. */}
-        <Box pt={{ base: 10, md: 16 }} position="relative" zIndex={1}>
-          <Heading
-            as="h1"
-            className="rise"
-            fontSize={{ base: "44px", sm: "56px", lg: "76px" }}
-            lineHeight={1}
-            letterSpacing="-0.045em"
+        <Grid pt={{ base: 8, md: 16 }} position="relative" zIndex={1}>
+          <Mascot
+            cols={40}
+            fontSize="7px"
             fontWeight={600}
-          >
-            Write code together.
-            <Text
-              as="span"
-              display="block"
-              mt={{ base: 2, lg: 3 }}
-              fontFamily="mono"
-              fontWeight={400}
-              // Mono runs wide: scale with the viewport so it stays on one line.
-              fontSize="min(1em, 7.4vw)"
-              letterSpacing="-0.07em"
-              color="muted"
-            >
-              Just share the link.
-            </Text>
-          </Heading>
-
-          <Text
+            mb={6}
+            display={{ base: "block", lg: "none" }}
             className="rise"
-            style={{ "--i": 1 } as React.CSSProperties}
-            mt={6}
-            fontSize={{ base: "md", md: "lg" }}
-            color="muted"
-            maxW="44ch"
-            lineHeight={1.55}
-          >
-            Open a pad and send the link. Everyone edits the same code in real
-            time, with no account needed.
-          </Text>
-
-          <Flex
-            className="rise"
-            style={{ "--i": 2 } as React.CSSProperties}
-            mt={9}
-            gap={{ base: 6, md: 4 }}
-            direction={{ base: "column", md: "row" }}
-            align={{ base: "stretch", md: "flex-end" }}
-          >
-            <Button
-              variant="primary"
-              size="lg"
-              h="52px"
-              px={7}
-              rightIcon={<Icon as={PiArrowRightBold} />}
-              onClick={() => openPad(generateId())}
+          />
+          <Box>
+            <Heading
+              as="h1"
+              className="rise"
+              fontSize={{ base: "44px", sm: "56px", lg: "76px" }}
+              lineHeight={1}
+              letterSpacing="-0.045em"
+              fontWeight={600}
             >
-              New pad
-            </Button>
-
-            <Box
-              as="form"
-              onSubmit={handleJoin}
-              w={{ base: "full", md: "400px" }}
-              noValidate
-            >
+              Write code together.
               <Text
-                as="label"
-                htmlFor="join"
+                as="span"
                 display="block"
-                fontSize="sm"
-                fontWeight={500}
+                mt={{ base: 2, lg: 3 }}
+                fontFamily="mono"
+                fontWeight={400}
+                // Mono runs wide: scale with the viewport so it stays on one line.
+                fontSize="min(1em, 7.4vw)"
+                letterSpacing="-0.07em"
                 color="muted"
-                mb={2}
-                pl={1}
               >
-                Join a pad
+                Just share the link.
               </Text>
-              <Flex
-                align="center"
-                bg="raised"
-                border="1px solid"
-                borderColor={joinError ? "red.500" : "line"}
-                rounded="full"
+            </Heading>
+
+            <Text
+              className="rise"
+              style={{ "--i": 1 } as React.CSSProperties}
+              mt={6}
+              fontSize={{ base: "md", md: "lg" }}
+              color="muted"
+              maxW="44ch"
+              lineHeight={1.55}
+            >
+              Open a pad and send the link. Everyone edits the same code in real
+              time, with no account needed.
+            </Text>
+
+            <Flex
+              className="rise"
+              style={{ "--i": 2 } as React.CSSProperties}
+              mt={9}
+              gap={{ base: 6, md: 4 }}
+              direction={{ base: "column", md: "row" }}
+              align={{ base: "stretch", md: "flex-end" }}
+            >
+              <Button
+                variant="primary"
+                size="lg"
                 h="52px"
-                pl={5}
-                pr={1.5}
-                _focusWithin={{
-                  borderColor: joinError ? "red.500" : "focus",
-                  boxShadow: `0 0 0 1px var(--chakra-colors-${joinError ? "red-500" : "focus"})`,
-                }}
+                px={7}
+                rightIcon={<Icon as={PiArrowRightBold} />}
+                onClick={() => openPad(generateId())}
               >
-                <Input
-                  id="join"
-                  variant="unstyled"
-                  placeholder="Paste a link or code"
-                  _placeholder={{ color: "faint" }}
-                  value={joinValue}
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-invalid={joinError}
-                  aria-describedby={joinError ? "join-error" : undefined}
-                  onChange={(event) => {
-                    setJoinValue(event.target.value);
-                    setJoinError(false);
-                  }}
-                />
-                <Button type="submit" variant="outline" h="40px" px={5}>
-                  Join
-                </Button>
-              </Flex>
-              {joinError && (
+                New pad
+              </Button>
+
+              <Box
+                as="form"
+                onSubmit={handleJoin}
+                w={{ base: "full", md: "400px" }}
+                noValidate
+              >
                 <Text
-                  id="join-error"
-                  role="alert"
+                  as="label"
+                  htmlFor="join"
+                  display="block"
                   fontSize="sm"
-                  color={errorColor}
-                  mt={2}
+                  fontWeight={500}
+                  color="muted"
+                  mb={2}
                   pl={1}
                 >
-                  That doesn't look like a pad link or code.
+                  Join a pad
                 </Text>
-              )}
-            </Box>
-          </Flex>
-        </Box>
+                <Flex
+                  align="center"
+                  bg="raised"
+                  border="1px solid"
+                  borderColor={joinError ? "red.500" : "line"}
+                  rounded="full"
+                  h="52px"
+                  pl={5}
+                  pr={1.5}
+                  _focusWithin={{
+                    borderColor: joinError ? "red.500" : "focus",
+                    boxShadow: `0 0 0 1px var(--chakra-colors-${joinError ? "red-500" : "focus"})`,
+                  }}
+                >
+                  <Input
+                    id="join"
+                    variant="unstyled"
+                    placeholder="Paste a link or code"
+                    _placeholder={{ color: "faint" }}
+                    value={joinValue}
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-invalid={joinError}
+                    aria-describedby={joinError ? "join-error" : undefined}
+                    onChange={(event) => {
+                      setJoinValue(event.target.value);
+                      setJoinError(false);
+                    }}
+                  />
+                  <Button type="submit" variant="outline" h="40px" px={5}>
+                    Join
+                  </Button>
+                </Flex>
+                {joinError && (
+                  <Text
+                    id="join-error"
+                    role="alert"
+                    fontSize="sm"
+                    color={errorColor}
+                    mt={2}
+                    pl={1}
+                  >
+                    That doesn't look like a pad link or code.
+                  </Text>
+                )}
+              </Box>
+            </Flex>
+          </Box>
+        </Grid>
 
         <Preview />
 
@@ -388,6 +399,17 @@ function Preview() {
           loading="eager"
         />
       </Box>
+      {/* Coco stands on the window, in the space beside the headline. */}
+      <Mascot
+        cols={52}
+        fontSize="12px"
+        fontWeight={600}
+        position="absolute"
+        bottom="calc(100% - 2.6em)"
+        right={{ lg: "5%", xl: "7%" }}
+        zIndex={1}
+        display={{ base: "none", lg: "block" }}
+      />
     </Box>
   );
 }

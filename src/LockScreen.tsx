@@ -3,16 +3,15 @@ import {
   Button,
   Flex,
   Heading,
-  Icon,
   Input,
   Link,
   Text,
   useColorModeValue,
 } from "@chakra-ui/react";
 import { FormEvent, useEffect, useState } from "react";
-import { PiLockSimpleBold } from "react-icons/pi";
 
 import type { AuthError } from "./cocode";
+import Mascot from "./mascot/Mascot";
 
 type LockScreenProps = {
   /** Why the last attempt failed, if it did. */
@@ -67,17 +66,7 @@ function LockScreen({
         maxW="360px"
         className="rise"
       >
-        <Flex
-          w={11}
-          h={11}
-          rounded="full"
-          bg="hover"
-          align="center"
-          justify="center"
-          mb={6}
-        >
-          <Icon as={PiLockSimpleBold} boxSize={5} />
-        </Flex>
+        <Mascot cols={36} fontSize="9px" fontWeight={600} mb={6} ml={-3} />
         <Heading
           as="h1"
           fontSize="3xl"
