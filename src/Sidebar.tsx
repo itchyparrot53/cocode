@@ -1,14 +1,28 @@
 import {
   Box,
   Button,
+  Drawer,
+  DrawerBody,
+  DrawerCloseButton,
+  DrawerContent,
+  DrawerHeader,
+  DrawerOverlay,
   Flex,
+  HStack,
   Icon,
+  IconButton,
   Link,
   Select,
   Stack,
   Text,
+  useDisclosure,
 } from "@chakra-ui/react";
-import { PiArrowUpRightBold, PiCodeBold } from "react-icons/pi";
+import {
+  PiArrowUpRightBold,
+  PiCodeBold,
+  PiDownloadSimpleBold,
+  PiListBold,
+} from "react-icons/pi";
 
 import User from "./User";
 import type { UserInfo } from "./cocode";
@@ -18,8 +32,13 @@ export type SidebarProps = {
   language: string;
   currentUser: UserInfo;
   users: Record<number, UserInfo>;
+  following: number | null;
+  /** How long this server keeps pads, for the footnote. */
+  storageNote: string;
   onLanguageChange: (language: string) => void;
   onLoadSample: () => void;
+  onDownload: () => void;
+  onFollow: (id: number | null) => void;
   onChangeName: (name: string) => void;
   onChangeColor: () => void;
 };
@@ -32,38 +51,22 @@ const labelStyle = {
   mb: 2,
 } as const;
 
-function Sidebar({
-  language,
-  currentUser,
-  users,
-  onLanguageChange,
-  onLoadSample,
-  onChangeName,
-  onChangeColor,
-}: SidebarProps) {
+/** Pad controls, shared by the desktop sidebar and the mobile menu. */
+function SidebarContent(props: SidebarProps & { idPrefix: string }) {
+  const { users, following, idPrefix } = props;
   const count = Object.keys(users).length + 1;
   return (
-    <Flex
-      as="aside"
-      direction="column"
-      w={{ md: "232px", lg: "264px" }}
-      flexShrink={0}
-      display={{ base: "none", md: "flex" }}
-      pr={3}
-      pl={2}
-      pt={1}
-      overflowY="auto"
-    >
+    <Flex direction="column" h="full">
       <Box mb={7}>
-        <Text as="label" htmlFor="language" {...labelStyle}>
+        <Text as="label" htmlFor={`${idPrefix}-language`} {...labelStyle}>
           Language
         </Text>
         <Select
-          id="language"
+          id={`${idPrefix}-language`}
           size="sm"
           variant="pill"
-          value={language}
-          onChange={(event) => onLanguageChange(event.target.value)}
+          value={props.language}
+          onChange={(event) => props.onLanguageChange(event.target.value)}
         >
           {languages.map((lang) => (
             <option key={lang} value={lang}>
@@ -79,30 +82,45 @@ function Sidebar({
         </Text>
         <Stack spacing={0.5} mx={-2}>
           <User
-            info={currentUser}
+            info={props.currentUser}
             isMe
-            onChangeName={onChangeName}
-            onChangeColor={onChangeColor}
+            onChangeName={props.onChangeName}
+            onChangeColor={props.onChangeColor}
           />
           {Object.entries(users).map(([id, info]) => (
-            <User key={id} info={info} />
+            <User
+              key={id}
+              info={info}
+              following={following === Number(id)}
+              onFollow={() =>
+                props.onFollow(following === Number(id) ? null : Number(id))
+              }
+            />
           ))}
         </Stack>
       </Box>
 
       <Box mt="auto" pb={2}>
-        <Button
-          size="sm"
-          variant="outline"
-          leftIcon={<Icon as={PiCodeBold} />}
-          onClick={onLoadSample}
-          mb={4}
-        >
-          Load example code
-        </Button>
+        <HStack spacing={2} mb={4} flexWrap="wrap">
+          <Button
+            size="sm"
+            variant="outline"
+            leftIcon={<Icon as={PiDownloadSimpleBold} />}
+            onClick={props.onDownload}
+          >
+            Download
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            leftIcon={<Icon as={PiCodeBold} />}
+            onClick={props.onLoadSample}
+          >
+            Example code
+          </Button>
+        </HStack>
         <Text fontSize="xs" color="muted" lineHeight={1.6}>
-          Anyone with the link can edit this pad. Changes sync live and are kept
-          for a while after everyone leaves.
+          Anyone with the link can edit this pad. {props.storageNote}
         </Text>
         <Link
           href="https://github.com/ekzhang/rustpad"
@@ -118,6 +136,71 @@ function Sidebar({
         </Link>
       </Box>
     </Flex>
+  );
+}
+
+/** The pad's sidebar, shown on tablet and desktop widths. */
+function Sidebar(props: SidebarProps) {
+  return (
+    <Flex
+      as="aside"
+      direction="column"
+      w={{ md: "232px", lg: "264px" }}
+      flexShrink={0}
+      display={{ base: "none", md: "flex" }}
+      pr={3}
+      pl={2}
+      pt={1}
+      overflowY="auto"
+    >
+      <SidebarContent {...props} idPrefix="sidebar" />
+    </Flex>
+  );
+}
+
+/** A menu button that opens the same controls in a sheet on phones. */
+export function MobileMenu(props: SidebarProps) {
+  const { isOpen, onOpen, onClose } = useDisclosure();
+  return (
+    <>
+      <IconButton
+        size="sm"
+        variant="ghost"
+        rounded="full"
+        aria-label="Pad menu"
+        icon={<Icon as={PiListBold} />}
+        display={{ base: "inline-flex", md: "none" }}
+        onClick={onOpen}
+      />
+      <Drawer placement="bottom" isOpen={isOpen} onClose={onClose}>
+        <DrawerOverlay />
+        <DrawerContent
+          bg="raised"
+          roundedTop="container"
+          maxH="85dvh"
+          pb="env(safe-area-inset-bottom)"
+        >
+          <DrawerCloseButton rounded="full" />
+          <DrawerHeader fontSize="md" fontWeight={600} pb={2}>
+            Pad settings
+          </DrawerHeader>
+          <DrawerBody pb={6}>
+            <SidebarContent
+              {...props}
+              idPrefix="mobile"
+              onLoadSample={() => {
+                onClose();
+                props.onLoadSample();
+              }}
+              onFollow={(id) => {
+                onClose();
+                props.onFollow(id);
+              }}
+            />
+          </DrawerBody>
+        </DrawerContent>
+      </Drawer>
+    </>
   );
 }
 

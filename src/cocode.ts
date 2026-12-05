@@ -42,6 +42,8 @@ export type CoCodeOptions = {
   readonly onLockChange?: (state: LockState) => void;
   /** Called whenever the pad is in sync with the server and editable. */
   readonly onReady?: () => void;
+  /** Called when following a collaborator ends (they left, or we typed). */
+  readonly onFollowStop?: () => void;
   /** Key under which this tab remembers the pad's password. */
   readonly passwordKey: string;
 };
@@ -100,6 +102,12 @@ class CoCode {
   private lastAttempt?: { password: string; fromStorage: boolean };
   /** A password we asked the server to set, saved once it confirms. */
   private pendingPassword?: string | null;
+
+  // Presence: when each collaborator last moved or typed, for name labels,
+  // and whose cursor we're following, if anyone's.
+  private lastActive: Record<number, number> = {};
+  private labelTimer?: number;
+  private following: number | null = null;
 
   // The server's text as of `revision`, kept lazily as a base string plus
   // operations still to be applied to it.
@@ -160,6 +168,7 @@ class CoCode {
   dispose() {
     this.disposed = true;
     window.clearTimeout(this.reconnectTimer);
+    window.clearTimeout(this.labelTimer);
     this.onSelectionHandle.dispose();
     this.onCursorHandle.dispose();
     this.onChangeHandle.dispose();
@@ -238,6 +247,25 @@ class CoCode {
       this.reconnectTimer = undefined;
       this.tryConnect();
     }, delay);
+  }
+
+  /** Keeps a collaborator's cursor in view as they move, or stops with null. */
+  follow(id: number | null) {
+    this.following = id;
+    if (id !== null) this.revealUser(id);
+  }
+
+  private revealUser(id: number) {
+    const cursor = this.userCursors[id]?.cursors[0];
+    if (cursor === undefined) return;
+    const position = unicodePosition(this.model, cursor, this.astral);
+    this.options.editor.revealPositionInCenterIfOutsideViewport(position);
+  }
+
+  private stopFollowing() {
+    if (this.following === null) return;
+    this.following = null;
+    this.options.onFollowStop?.();
   }
 
   /** Sends a password attempt for a locked pad. */
@@ -364,6 +392,7 @@ class CoCode {
         if (id === this.me) {
           this.serverAck();
         } else {
+          this.lastActive[id] = Date.now();
           operation = OpSeq.from_str(JSON.stringify(operation));
           this.applyServer(operation);
         }
@@ -379,6 +408,7 @@ class CoCode {
         } else {
           delete this.users[id];
           delete this.userCursors[id];
+          if (this.following === id) this.stopFollowing();
         }
         this.updateCursors();
         this.options.onChangeUsers?.(this.users);
@@ -387,7 +417,9 @@ class CoCode {
       const { id, data } = msg.UserCursor;
       if (id !== this.me) {
         this.userCursors[id] = data;
+        this.lastActive[id] = Date.now();
         this.updateCursors();
+        if (this.following === id) this.revealUser(id);
       }
     }
   }
@@ -704,16 +736,23 @@ class CoCode {
   private updateCursors() {
     const decorations: editor.IModelDeltaDecoration[] = [];
 
+    const now = Date.now();
+    let nextFade = Infinity;
     for (const [id, data] of Object.entries(this.userCursors)) {
       if (id in this.users) {
         const { hue, name } = this.users[id as any];
         generateCssStyles(hue);
+        generateNameLabel(Number(id), name, hue);
+        // Name labels show while someone is active, then fade.
+        const idleIn = (this.lastActive[id as any] ?? 0) + LABEL_MS - now;
+        if (idleIn > 0) nextFade = Math.min(nextFade, idleIn);
+        const label = `remote-name remote-name-${id}${idleIn > 0 ? "" : " remote-name-idle"}`;
 
         for (const cursor of data.cursors) {
           const position = unicodePosition(this.model, cursor, this.astral);
           decorations.push({
             options: {
-              className: `remote-cursor-${hue}`,
+              className: `remote-cursor-${hue} ${label}`,
               stickiness: 1,
               zIndex: 2,
             },
@@ -760,10 +799,19 @@ class CoCode {
       this.oldDecorations,
       decorations,
     );
+    window.clearTimeout(this.labelTimer);
+    if (nextFade !== Infinity && !this.disposed) {
+      this.labelTimer = window.setTimeout(
+        () => this.updateCursors(),
+        nextFade + 50,
+      );
+    }
   }
 
   private onChange(event: editor.IModelContentChangedEvent) {
     if (this.ignoreChanges) return;
+    // Typing takes back control of the view.
+    this.stopFollowing();
 
     const content = this.lastValue;
     // Fast path: without astral characters, UTF-16 lengths are codepoint counts.
@@ -908,6 +956,38 @@ function unicodePosition(
     offset -= 1;
   }
   return model.getPositionAt(offsetUTF16);
+}
+
+/** How long a collaborator's name label stays up after they move or type. */
+const LABEL_MS = 3000;
+
+const nameStyles = new Map<number, HTMLStyleElement>();
+
+/** Adds or updates the name label shown above a remote user's cursor. */
+function generateNameLabel(id: number, name: string, hue: number) {
+  if (nameStyles.size === 0) {
+    const base = document.createElement("style");
+    base.textContent = `
+      .monaco-editor .remote-name { position: relative; }
+      .monaco-editor .remote-name::after {
+        position: absolute; left: -2px; bottom: 100%;
+        padding: 1px 5px; border-radius: 4px 4px 4px 0;
+        font: 600 10px/1.4 "Geist Variable", system-ui, sans-serif;
+        color: #fff; white-space: nowrap; pointer-events: none; z-index: 5;
+        transition: opacity 300ms ease;
+      }
+      .monaco-editor .remote-name-idle::after { opacity: 0; }
+    `;
+    document.head.appendChild(base);
+  }
+  const css = `.monaco-editor .remote-name-${id}::after { content: ${JSON.stringify(name)}; background: hsl(${hue}, 70%, 42%); }`;
+  let style = nameStyles.get(id);
+  if (!style) {
+    style = document.createElement("style");
+    document.head.appendChild(style);
+    nameStyles.set(id, style);
+  }
+  if (style.textContent !== css) style.textContent = css;
 }
 
 /** Cache for private use by `generateCssStyles()`. */

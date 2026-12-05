@@ -15,7 +15,7 @@ import {
   useDisclosure,
 } from "@chakra-ui/react";
 import { useRef } from "react";
-import { PiPaletteBold, PiPencilSimpleBold } from "react-icons/pi";
+import { PiEyeBold, PiPaletteBold, PiPencilSimpleBold } from "react-icons/pi";
 
 import { UserInfo } from "./cocode";
 
@@ -57,9 +57,19 @@ type UserProps = {
   isMe?: boolean;
   onChangeName?: (name: string) => void;
   onChangeColor?: () => void;
+  /** Whether we're following this collaborator's cursor. */
+  following?: boolean;
+  onFollow?: () => void;
 };
 
-function User({ info, isMe = false, onChangeName, onChangeColor }: UserProps) {
+function User({
+  info,
+  isMe = false,
+  onChangeName,
+  onChangeColor,
+  following = false,
+  onFollow,
+}: UserProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const { isOpen, onOpen, onClose } = useDisclosure();
 
@@ -80,6 +90,17 @@ function User({ info, isMe = false, onChangeName, onChangeColor }: UserProps) {
       <Text fontSize="sm" fontWeight={500} noOfLines={1} flex={1}>
         {info.name}
       </Text>
+      {!isMe && onFollow && (
+        <Button
+          size="xs"
+          variant={following ? "accent" : "ghost"}
+          leftIcon={<Icon as={PiEyeBold} />}
+          aria-pressed={following}
+          onClick={onFollow}
+        >
+          {following ? "Following" : "Follow"}
+        </Button>
+      )}
       {isMe && (
         <HStack spacing={1} color="faint">
           <Text fontSize="xs">you</Text>
