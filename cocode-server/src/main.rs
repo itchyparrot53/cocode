@@ -59,6 +59,8 @@ async fn main() {
     };
 
     let (filter, handle) = server_with_handle(config);
+    // Coco says hello.
+    eprintln!("{}\n  CoCode is listening on port {}\n", include_str!("banner.txt"), port);
     info!("listening on port {}", port);
     tokio::select! {
         _ = warp::serve(filter).run(([0, 0, 0, 0], port)) => {}
