@@ -1,110 +1,145 @@
 import {
+  Box,
   Button,
-  ButtonGroup,
+  Flex,
   HStack,
   Icon,
   Input,
   Popover,
   PopoverArrow,
   PopoverBody,
-  PopoverCloseButton,
   PopoverContent,
-  PopoverFooter,
-  PopoverHeader,
   PopoverTrigger,
   Text,
+  useColorModeValue,
   useDisclosure,
 } from "@chakra-ui/react";
 import { useRef } from "react";
-import { FaPalette } from "react-icons/fa";
-import { VscAccount } from "react-icons/vsc";
+import { PiPaletteBold, PiPencilSimpleBold } from "react-icons/pi";
 
 import { UserInfo } from "./rustpad";
+
+/** A user's initial in their cursor colour. */
+export function Avatar({
+  info,
+  ring = false,
+}: {
+  info: UserInfo;
+  ring?: boolean;
+}) {
+  const lightness = useColorModeValue("42%", "62%");
+  const initial = info.name
+    .replace(/^Anonymous\s+/, "")
+    .charAt(0)
+    .toUpperCase();
+  return (
+    <Flex
+      w="26px"
+      h="26px"
+      flexShrink={0}
+      rounded="full"
+      align="center"
+      justify="center"
+      bg={`hsl(${info.hue}, 70%, ${lightness})`}
+      color="white"
+      fontSize="xs"
+      fontWeight={600}
+      boxShadow={ring ? "0 0 0 2px var(--chakra-colors-canvas)" : undefined}
+      aria-hidden
+    >
+      {initial || "?"}
+    </Flex>
+  );
+}
 
 type UserProps = {
   info: UserInfo;
   isMe?: boolean;
   onChangeName?: (name: string) => void;
   onChangeColor?: () => void;
-  darkMode: boolean;
 };
 
-function User({
-  info,
-  isMe = false,
-  onChangeName,
-  onChangeColor,
-  darkMode,
-}: UserProps) {
+function User({ info, isMe = false, onChangeName, onChangeColor }: UserProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const { isOpen, onOpen, onClose } = useDisclosure();
 
-  const nameColor = `hsl(${info.hue}, 90%, ${darkMode ? "70%" : "25%"})`;
+  const row = (
+    <HStack
+      as={isMe ? "button" : "div"}
+      w="full"
+      textAlign="left"
+      px={2}
+      py={1.5}
+      rounded="lg"
+      spacing={2.5}
+      _hover={isMe ? { bg: "hover" } : undefined}
+      onClick={() => isMe && onOpen()}
+      aria-label={isMe ? "Edit your name and colour" : undefined}
+    >
+      <Avatar info={info} />
+      <Text fontSize="sm" fontWeight={500} noOfLines={1} flex={1}>
+        {info.name}
+      </Text>
+      {isMe && (
+        <HStack spacing={1} color="faint">
+          <Text fontSize="xs">you</Text>
+          <Icon as={PiPencilSimpleBold} boxSize={3} />
+        </HStack>
+      )}
+    </HStack>
+  );
+
+  if (!isMe) return row;
+
   return (
     <Popover
-      placement="right"
+      placement="right-start"
       isOpen={isOpen}
       onClose={onClose}
       initialFocusRef={inputRef}
     >
       <PopoverTrigger>
-        <HStack
-          p={2}
-          rounded="md"
-          _hover={{
-            bgColor: darkMode ? "#464647" : "gray.200",
-            cursor: "pointer",
-          }}
-          onClick={() => isMe && onOpen()}
-        >
-          <Icon as={VscAccount} />
-          <Text fontWeight="medium" color={nameColor}>
-            {info.name}
-          </Text>
-          {isMe && <Text>(you)</Text>}
-        </HStack>
+        <Box>{row}</Box>
       </PopoverTrigger>
-      <PopoverContent
-        bgColor={darkMode ? "#333333" : "white"}
-        borderColor={darkMode ? "#464647" : "gray.200"}
-      >
-        <PopoverHeader
-          fontWeight="semibold"
-          borderColor={darkMode ? "#464647" : "gray.200"}
-        >
-          Update Info
-        </PopoverHeader>
-        <PopoverArrow bgColor={darkMode ? "#333333" : "white"} />
-        <PopoverCloseButton />
-        <PopoverBody borderColor={darkMode ? "#464647" : "gray.200"}>
-          <Input
-            ref={inputRef}
+      <PopoverContent w="260px">
+        <PopoverArrow />
+        <PopoverBody p={4}>
+          <Text
+            as="label"
+            htmlFor="display-name"
+            display="block"
+            fontSize="sm"
+            fontWeight={500}
             mb={2}
+          >
+            Your name
+          </Text>
+          <Input
+            id="display-name"
+            ref={inputRef}
+            variant="pill"
+            size="sm"
+            mb={3}
             value={info.name}
             maxLength={25}
             onChange={(event) => onChangeName?.(event.target.value)}
+            onKeyDown={(event) => event.key === "Enter" && onClose()}
           />
-          <Button
-            size="sm"
-            w="100%"
-            leftIcon={<FaPalette />}
-            colorScheme={darkMode ? "whiteAlpha" : "gray"}
-            onClick={onChangeColor}
-          >
-            Change Color
-          </Button>
-        </PopoverBody>
-        <PopoverFooter
-          display="flex"
-          justifyContent="flex-end"
-          borderColor={darkMode ? "#464647" : "gray.200"}
-        >
-          <ButtonGroup size="sm">
-            <Button colorScheme="blue" onClick={onClose}>
+          <HStack spacing={2}>
+            <Button
+              size="sm"
+              variant="outline"
+              flex={1}
+              leftIcon={<Icon as={PiPaletteBold} />}
+              onClick={onChangeColor}
+            >
+              New colour
+            </Button>
+            <Button size="sm" variant="primary" onClick={onClose}>
               Done
             </Button>
-          </ButtonGroup>
-        </PopoverFooter>
+          </HStack>
+        </PopoverBody>
       </PopoverContent>
     </Popover>
   );

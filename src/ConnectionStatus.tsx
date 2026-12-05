@@ -1,34 +1,25 @@
-import { HStack, Icon, Text } from "@chakra-ui/react";
-import { VscCircleFilled } from "react-icons/vsc";
+import { Box, HStack, Text } from "@chakra-ui/react";
+
+export type Connection = "connected" | "disconnected";
 
 type ConnectionStatusProps = {
-  connection: "connected" | "disconnected";
-  darkMode: boolean;
+  connection: Connection;
 };
 
-function ConnectionStatus({ connection, darkMode }: ConnectionStatusProps) {
+/** Live / reconnecting indicator for the pad's connection. */
+function ConnectionStatus({ connection }: ConnectionStatusProps) {
+  const live = connection === "connected";
   return (
-    <HStack spacing={1}>
-      <Icon
-        as={VscCircleFilled}
-        color={
-          {
-            connected: "green.500",
-            disconnected: "orange.500",
-          }[connection]
-        }
+    <HStack spacing={1.5} role="status" aria-live="polite">
+      <Box
+        w="7px"
+        h="7px"
+        rounded="full"
+        bg={live ? "lime.500" : "faint"}
+        className={live ? undefined : "breathe"}
       />
-      <Text
-        fontSize="sm"
-        fontStyle="italic"
-        color={darkMode ? "gray.300" : "gray.600"}
-      >
-        {
-          {
-            connected: "You are connected!",
-            disconnected: "Connecting to the server...",
-          }[connection]
-        }
+      <Text fontSize="sm" color="muted" display={{ base: "none", md: "block" }}>
+        {live ? "Live" : "Reconnecting"}
       </Text>
     </HStack>
   );

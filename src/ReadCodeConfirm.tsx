@@ -27,19 +27,21 @@ function ReadCodeConfirm({ isOpen, onClose, onConfirm }: ReadCodeConfirmProps) {
     >
       <AlertDialogOverlay>
         <AlertDialogContent>
-          <AlertDialogHeader>Clear editor</AlertDialogHeader>
+          <AlertDialogHeader letterSpacing="-0.02em">
+            Replace this pad?
+          </AlertDialogHeader>
 
-          <AlertDialogBody>
-            Opening Rustpad's source code will clear the existing shared
-            content. Is this okay?
+          <AlertDialogBody color="muted">
+            Loading the example code replaces everything in this pad, for
+            everyone editing it.
           </AlertDialogBody>
 
           <AlertDialogFooter>
-            <Button ref={cancelRef} onClick={onClose}>
+            <Button ref={cancelRef} variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button colorScheme="red" onClick={onConfirm} ml={3}>
-              Clear
+            <Button colorScheme="red" rounded="full" onClick={onConfirm} ml={3}>
+              Replace
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
