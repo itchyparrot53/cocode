@@ -77,6 +77,11 @@ following environment variables on startup:
   Larger pastes are undone in the editor with a message instead of being sent.
 - `MAX_DOCUMENTS`: Maximum number of documents held in memory at once (default
   10000). New documents are refused beyond this; existing ones still open.
+- Password protection: anyone in a pad can lock it with a password from the
+  top bar. Passwords are stored as salted argon2 hashes and need `SQLITE_URI`
+  to be set (otherwise the option explains it is unavailable). Locked pads'
+  raw text at `/api/text/<id>` needs the password in an `X-CoCode-Password`
+  header.
 - `PORT`: Which local port to listen for HTTP connections on (defaults to 3030).
 - `RUST_LOG`: Directives that control application logging, see the
   [env_logger](https://docs.rs/env_logger/#enabling-logging) docs for more

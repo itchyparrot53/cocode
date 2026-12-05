@@ -4,3 +4,10 @@ members = ["cocode-server", "cocode-wasm"]
 
 [profile.release]
 lto = true
+
+# Password hashing is far too slow unoptimized; keep tests and dev builds quick.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3

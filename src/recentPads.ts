@@ -5,6 +5,7 @@ export type RecentPad = {
   id: string;
   lastOpened: number;
   language?: string;
+  locked?: boolean;
 };
 
 const MAX_RECENT = 9;
@@ -22,6 +23,7 @@ export function useRecentPads() {
         id,
         lastOpened: Date.now(),
         language: language ?? previous?.language,
+        locked: previous?.locked,
       };
       return [updated, ...current.filter((pad) => pad.id !== id)].slice(
         0,
@@ -30,11 +32,17 @@ export function useRecentPads() {
     });
   }
 
+  function setLocked(id: string, locked: boolean) {
+    setPads((current) =>
+      current.map((pad) => (pad.id === id ? { ...pad, locked } : pad)),
+    );
+  }
+
   function forget(id: string) {
     setPads((current) => current.filter((pad) => pad.id !== id));
   }
 
-  return { pads, touch, forget };
+  return { pads, touch, setLocked, forget };
 }
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });

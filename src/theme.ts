@@ -124,7 +124,13 @@ export const theme = extendTheme({
               borderColor: "focus",
               boxShadow: "0 0 0 1px var(--chakra-colors-focus)",
             },
-            _invalid: { borderColor: "red.500" },
+            _invalid: {
+              borderColor: "red.500",
+              _focusVisible: {
+                borderColor: "red.500",
+                boxShadow: "0 0 0 1px var(--chakra-colors-red-500)",
+              },
+            },
           },
         },
       },

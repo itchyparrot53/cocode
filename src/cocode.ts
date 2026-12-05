@@ -16,7 +16,15 @@ export type Notice =
    * After reconnecting, the server's copy differed from ours and some local
    * changes could not be merged. `localText` is what the user had.
    */
-  | { type: "conflict"; localText: string };
+  | { type: "conflict"; localText: string }
+  /** Setting or removing the pad's password failed. */
+  | { type: "password-error"; message: string };
+
+/** Why the server is asking for the password again. */
+export type AuthError = "wrong" | "too-many";
+
+/** Whether the pad is locked, and whether the server supports passwords. */
+export type LockState = { locked: boolean; available: boolean };
 
 /** Options passed in to the CoCode constructor. */
 export type CoCodeOptions = {
@@ -27,6 +35,13 @@ export type CoCodeOptions = {
   readonly onChangeLanguage?: (language: string) => void;
   readonly onChangeUsers?: (users: Record<number, UserInfo>) => void;
   readonly onNotice?: (notice: Notice) => void;
+  /** Called when the pad needs a password, with why the last attempt failed. */
+  readonly onAuthRequired?: (error: AuthError | null) => void;
+  /** Called when the password prompt is no longer needed. */
+  readonly onAuthenticated?: () => void;
+  readonly onLockChange?: (state: LockState) => void;
+  /** Key under which this tab remembers the pad's password. */
+  readonly passwordKey: string;
 };
 
 /** A user currently editing the document. */
@@ -72,6 +87,17 @@ class CoCode {
   private synced = false;
   /** Set after a rejected edit: the next snapshot replaces local content. */
   private forceAdopt = false;
+
+  // Password protection
+  private locked = false;
+  /** Whether this pad has been locked at any point we know of. */
+  private knownLocked = false;
+  private passwordsAvailable = false;
+  private awaitingAuth = false;
+  private triedStoredPassword = false;
+  private lastAttempt?: { password: string; fromStorage: boolean };
+  /** A password we asked the server to set, saved once it confirms. */
+  private pendingPassword?: string | null;
 
   // The server's text as of `revision`, kept lazily as a base string plus
   // operations still to be applied to it.
@@ -172,6 +198,7 @@ class CoCode {
       this.connecting = false;
       this.ws = ws;
       this.live = false;
+      this.triedStoredPassword = false;
       this.options.onConnected?.();
       this.users = {};
       this.options.onChangeUsers?.(this.users);
@@ -211,11 +238,109 @@ class CoCode {
     }, delay);
   }
 
-  private handleMessage(msg: ServerMsg) {
-    if (msg.Identity !== undefined) {
+  /** Sends a password attempt for a locked pad. */
+  authenticate(password: string) {
+    this.lastAttempt = { password, fromStorage: false };
+    this.ws?.send(`{"Auth":${JSON.stringify(password)}}`);
+  }
+
+  /** Locks the pad with a password, or unlocks it with `null`. */
+  setPassword(password: string | null): boolean {
+    if (!this.ws) return false;
+    this.pendingPassword = password;
+    this.ws.send(`{"SetPassword":${JSON.stringify(password)}}`);
+    return true;
+  }
+
+  private get storageKey() {
+    return `cocode:password:${this.options.passwordKey}`;
+  }
+
+  private storedPassword(): string | null {
+    try {
+      return sessionStorage.getItem(this.storageKey);
+    } catch {
+      return null;
+    }
+  }
+
+  private storePassword(password: string | null) {
+    try {
+      if (password === null) sessionStorage.removeItem(this.storageKey);
+      else sessionStorage.setItem(this.storageKey, password);
+    } catch {
+      // Storage may be unavailable (e.g. private mode); just ask again.
+    }
+  }
+
+  private emitLockState() {
+    this.options.onLockChange?.({
+      locked: this.locked,
+      available: this.passwordsAvailable,
+    });
+  }
+
+  private handleAuthRequired() {
+    this.live = false;
+    this.awaitingAuth = true;
+    this.knownLocked = true;
+    this.options.editor.updateOptions({ readOnly: true });
+    // Forget who's here until we're let back in.
+    this.users = {};
+    this.userCursors = {};
+    this.updateCursors();
+    this.options.onChangeUsers?.(this.users);
+
+    const stored = this.storedPassword();
+    if (stored !== null && !this.triedStoredPassword) {
+      // Reconnecting: use the password this tab already entered.
+      this.triedStoredPassword = true;
+      this.lastAttempt = { password: stored, fromStorage: true };
+      this.ws?.send(`{"Auth":${JSON.stringify(stored)}}`);
+    } else {
+      this.options.onAuthRequired?.(null);
+    }
+  }
+
+  private handleAuthFailed(failure: "WrongPassword" | "TooManyAttempts") {
+    if (this.lastAttempt?.fromStorage) {
+      // The remembered password no longer works; ask the user instead.
+      this.storePassword(null);
+      this.options.onAuthRequired?.(null);
+      return;
+    }
+    this.options.onAuthRequired?.(
+      failure === "TooManyAttempts" ? "too-many" : "wrong",
+    );
+  }
+
+  private handleMessage(msg: ServerMsg | "AuthRequired") {
+    if (msg === "AuthRequired") {
+      this.handleAuthRequired();
+    } else if (msg.AuthFailed !== undefined) {
+      this.handleAuthFailed(msg.AuthFailed);
+    } else if (msg.Locked !== undefined) {
+      this.locked = msg.Locked;
+      this.knownLocked = msg.Locked;
+      if (msg.Locked && typeof this.pendingPassword === "string") {
+        this.storePassword(this.pendingPassword);
+      } else if (!msg.Locked) {
+        this.storePassword(null);
+      }
+      this.pendingPassword = undefined;
+      this.emitLockState();
+    } else if (msg.PasswordError !== undefined) {
+      this.pendingPassword = undefined;
+      this.options.onNotice?.({
+        type: "password-error",
+        message: msg.PasswordError,
+      });
+    } else if (msg.Identity !== undefined) {
       this.me = msg.Identity;
     } else if (msg.Config !== undefined) {
       this.maxDocChars = msg.Config.max_doc_chars;
+      this.passwordsAvailable = msg.Config.passwords;
+      this.emitLockState();
     } else if (msg.Snapshot !== undefined) {
       this.handleSnapshot(msg.Snapshot.revision, msg.Snapshot.text);
     } else if (msg.Reject !== undefined) {
@@ -280,10 +405,17 @@ class CoCode {
     this.buffer = undefined;
     this.live = true;
     this.reconnectAttempts = 0;
-    if (!this.synced) {
-      this.synced = true;
-      this.options.editor.updateOptions({ readOnly: false });
+    this.synced = true;
+    this.options.editor.updateOptions({ readOnly: false });
+    if (this.awaitingAuth) {
+      this.awaitingAuth = false;
+      if (this.lastAttempt) this.storePassword(this.lastAttempt.password);
+      this.lastAttempt = undefined;
+      this.options.onAuthenticated?.();
     }
+    // The server ignores these until we're authenticated, so (re)send them.
+    this.sendInfo();
+    this.sendCursorData();
 
     if (this.forceAdopt) {
       // Our last edit was rejected; take the server's copy as-is.
@@ -310,7 +442,7 @@ class CoCode {
         return;
       }
     }
-    if (revision === 0 && text === "") {
+    if (revision === 0 && text === "" && !this.knownLocked) {
       // The server has never seen this document, most likely because it
       // restarted without persistence. Restore it from our copy. The server
       // only accepts this if nobody else has restored it first.
@@ -703,7 +835,10 @@ type RejectReason =
 
 type ServerMsg = {
   Identity?: number;
-  Config?: { max_doc_chars: number };
+  Config?: { max_doc_chars: number; passwords: boolean };
+  AuthFailed?: "WrongPassword" | "TooManyAttempts";
+  Locked?: boolean;
+  PasswordError?: string;
   Snapshot?: { revision: number; text: string };
   Reject?: RejectReason;
   History?: {

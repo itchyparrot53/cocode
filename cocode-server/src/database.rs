@@ -78,6 +78,43 @@ ON CONFLICT(id) DO UPDATE SET
         Ok(())
     }
 
+    /// Returns the password hash for a document, or `None` if it has no
+    /// password or does not exist.
+    pub async fn password_hash(&self, document_id: &str) -> Result<Option<String>> {
+        let row: Option<(Option<String>,)> =
+            sqlx::query_as(r#"SELECT password_hash FROM document WHERE id = $1"#)
+                .bind(document_id)
+                .fetch_optional(&self.pool)
+                .await?;
+        Ok(row.and_then(|(hash,)| hash))
+    }
+
+    /// Sets or clears a document's password hash. Creates the row from
+    /// `document` if it doesn't exist yet; otherwise only the hash changes.
+    pub async fn set_password_hash(
+        &self,
+        document_id: &str,
+        hash: Option<&str>,
+        document: &PersistedDocument,
+    ) -> Result<()> {
+        sqlx::query(
+            r#"
+INSERT INTO
+    document (id, text, language, password_hash)
+VALUES
+    ($1, $2, $3, $4)
+ON CONFLICT(id) DO UPDATE SET
+    password_hash = excluded.password_hash"#,
+        )
+        .bind(document_id)
+        .bind(&document.text)
+        .bind(&document.language)
+        .bind(hash)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
     /// Count the number of documents in the database.
     pub async fn count(&self) -> Result<usize> {
         let row: (i64,) = sqlx::query_as("SELECT count(*) FROM document")
