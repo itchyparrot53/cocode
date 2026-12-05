@@ -20,6 +20,7 @@ import useLocalStorageState from "use-local-storage-state";
 import exampleCode from "../cocode-server/src/pad.rs?raw";
 import ConnectionStatus, { Connection } from "./ConnectionStatus";
 import LockScreen from "./LockScreen";
+import PadOverlay from "./PadOverlay";
 import PasswordMenu from "./PasswordMenu";
 import ReadCodeConfirm from "./ReadCodeConfirm";
 import Sidebar from "./Sidebar";
@@ -72,6 +73,8 @@ function Pad({ id }: PadProps) {
     responseId: number;
   } | null>(null);
   const previousLocked = useRef<boolean | null>(null);
+  const [ready, setReady] = useState(false);
+  const [empty, setEmpty] = useState(true);
   const [readCodeConfirmOpen, setReadCodeConfirmOpen] = useState(false);
 
   const documentUrl = `${window.location.origin}${window.location.pathname}#${id}`;
@@ -116,8 +119,13 @@ function Pad({ id }: PadProps) {
           })),
         onAuthenticated: () => setAuth(null),
         onLockChange: setLock,
+        onReady: () => setReady(true),
       });
+      const contentListener = editor.onDidChangeModelContent(() =>
+        setEmpty(model.getValueLength() === 0),
+      );
       return () => {
+        contentListener.dispose();
         client.current?.dispose();
         client.current = undefined;
       };
@@ -316,6 +324,21 @@ function Pad({ id }: PadProps) {
           pt={3}
           position="relative"
         >
+          {!ready && !auth && (
+            <PadOverlay
+              opaque
+              mood="sleepy"
+              title="Connecting to the pad"
+              hint="Coco is waking up the server."
+            />
+          )}
+          {ready && empty && !auth && (
+            <PadOverlay
+              mood="idle"
+              title="This pad is empty"
+              hint="Start typing, or share the link and code together."
+            />
+          )}
           {auth && (
             <LockScreen
               error={auth.error}

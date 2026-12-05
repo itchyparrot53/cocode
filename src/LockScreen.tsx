@@ -65,8 +65,15 @@ function LockScreen({
         w="full"
         maxW="360px"
         className="rise"
+        textAlign="center"
       >
-        <Mascot cols={36} fontSize="9px" fontWeight={600} mb={6} ml={-3} />
+        <Mascot
+          cols={36}
+          fontSize={9}
+          mood="guard"
+          interactive={false}
+          mb={6}
+        />
         <Heading
           as="h1"
           fontSize="3xl"
@@ -87,6 +94,8 @@ function LockScreen({
           color="muted"
           mt={7}
           mb={2}
+          textAlign="left"
+          pl={1}
         >
           Password
         </Text>
@@ -110,6 +119,7 @@ function LockScreen({
             color={errorColor}
             mt={2}
             pl={1}
+            textAlign="left"
           >
             {message}
           </Text>
