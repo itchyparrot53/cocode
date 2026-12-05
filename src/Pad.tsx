@@ -1,0 +1,348 @@
+import {
+  Box,
+  Button,
+  Flex,
+  HStack,
+  Icon,
+  IconButton,
+  Link,
+  Text,
+  Tooltip,
+  useColorMode,
+  useToast,
+} from "@chakra-ui/react";
+import Editor from "@monaco-editor/react";
+import { editor } from "monaco-editor/esm/vs/editor/editor.api";
+import { useEffect, useRef, useState } from "react";
+import { PiLinkBold, PiMoonBold, PiSunBold } from "react-icons/pi";
+import useLocalStorageState from "use-local-storage-state";
+
+import rustpadRaw from "../rustpad-server/src/rustpad.rs?raw";
+import ConnectionStatus, { Connection } from "./ConnectionStatus";
+import ReadCodeConfirm from "./ReadCodeConfirm";
+import Sidebar from "./Sidebar";
+import { Avatar } from "./User";
+import animals from "./animals.json";
+import languages from "./languages.json";
+import { DARK_THEME, LIGHT_THEME, defineThemes } from "./monacoThemes";
+import { useRecentPads } from "./recentPads";
+import Rustpad, { Notice, UserInfo } from "./rustpad";
+
+function getWsUri(id: string) {
+  const url = new URL(`api/socket/${id}`, window.location.href);
+  url.protocol = url.protocol == "https:" ? "wss:" : "ws:";
+  return url.href;
+}
+
+function generateName() {
+  return "Anonymous " + animals[Math.floor(Math.random() * animals.length)];
+}
+
+function generateHue() {
+  return Math.floor(Math.random() * 360);
+}
+
+/** Link back to the welcome page. */
+export function homeHref() {
+  return window.location.pathname;
+}
+
+type PadProps = { id: string };
+
+/** The collaborative editor for one pad. */
+function Pad({ id }: PadProps) {
+  const toast = useToast();
+  const { colorMode, toggleColorMode } = useColorMode();
+  const [language, setLanguage] = useState("plaintext");
+  const [connection, setConnection] = useState<Connection>("disconnected");
+  const [users, setUsers] = useState<Record<number, UserInfo>>({});
+  const [name, setName] = useLocalStorageState("name", {
+    defaultValue: generateName,
+  });
+  const [hue, setHue] = useLocalStorageState("hue", {
+    defaultValue: generateHue,
+  });
+  const [editor, setEditor] = useState<editor.IStandaloneCodeEditor>();
+  const rustpad = useRef<Rustpad>();
+  const { touch } = useRecentPads();
+  const [readCodeConfirmOpen, setReadCodeConfirmOpen] = useState(false);
+
+  const documentUrl = `${window.location.origin}${window.location.pathname}#${id}`;
+
+  useEffect(() => {
+    document.title = `${id} | Rustpad`;
+    touch(id);
+    return () => {
+      document.title = "Rustpad";
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  useEffect(() => {
+    if (editor?.getModel()) {
+      const model = editor.getModel()!;
+      model.setValue("");
+      model.setEOL(0); // LF
+      rustpad.current = new Rustpad({
+        uri: getWsUri(id),
+        editor,
+        onConnected: () => setConnection("connected"),
+        onDisconnected: () => setConnection("disconnected"),
+        onNotice: (notice) => showNotice(toast, notice),
+        onChangeLanguage: (language) => {
+          if (languages.includes(language)) {
+            setLanguage(language);
+          }
+        },
+        onChangeUsers: setUsers,
+      });
+      return () => {
+        rustpad.current?.dispose();
+        rustpad.current = undefined;
+      };
+    }
+  }, [id, editor, toast, setUsers]);
+
+  useEffect(() => {
+    if (connection === "connected") {
+      rustpad.current?.setInfo({ name, hue });
+    }
+  }, [connection, name, hue]);
+
+  function handleLanguageChange(language: string) {
+    setLanguage(language);
+    touch(id, language);
+    if (rustpad.current?.setLanguage(language)) {
+      toast({
+        title: "Language updated",
+        description: (
+          <>
+            Everyone is now editing in{" "}
+            <Text as="span" fontWeight="semibold">
+              {language}
+            </Text>
+            .
+          </>
+        ),
+        status: "info",
+        duration: 2000,
+        isClosable: true,
+      });
+    }
+  }
+
+  async function handleCopy() {
+    await navigator.clipboard.writeText(documentUrl);
+    toast({
+      title: "Link copied",
+      description: "Anyone with this link can edit the pad.",
+      status: "success",
+      duration: 2500,
+      isClosable: true,
+    });
+  }
+
+  function handleLoadSample(confirmed: boolean) {
+    if (editor?.getModel()) {
+      const model = editor.getModel()!;
+      const range = model.getFullModelRange();
+
+      // If there are at least 10 lines of code, ask for confirmation.
+      if (range.endLineNumber >= 10 && !confirmed) {
+        setReadCodeConfirmOpen(true);
+        return;
+      }
+
+      model.pushEditOperations(
+        editor.getSelections(),
+        [{ range, text: rustpadRaw }],
+        () => null,
+      );
+      editor.setPosition({ column: 0, lineNumber: 0 });
+      if (language !== "rust") {
+        handleLanguageChange("rust");
+      }
+    }
+  }
+
+  const others = Object.entries(users);
+
+  return (
+    <Flex direction="column" h="100dvh" overflow="hidden" bg="canvas">
+      <Flex
+        as="header"
+        h="56px"
+        flexShrink={0}
+        align="center"
+        justify="space-between"
+        px={{ base: 3, md: 5 }}
+        gap={4}
+      >
+        <HStack spacing={2.5} minW={0}>
+          <Link
+            href={homeHref()}
+            fontWeight={600}
+            letterSpacing="-0.03em"
+            fontSize="17px"
+            _hover={{ textDecoration: "none", opacity: 0.7 }}
+          >
+            Rustpad
+          </Link>
+          <Text color="faint" aria-hidden>
+            /
+          </Text>
+          <Text fontFamily="mono" fontSize="sm" color="muted" noOfLines={1}>
+            {id}
+          </Text>
+        </HStack>
+
+        <HStack spacing={{ base: 2, md: 3 }}>
+          <ConnectionStatus connection={connection} />
+          {others.length > 0 && (
+            <HStack spacing={-1.5} display={{ base: "none", sm: "flex" }}>
+              {others.slice(0, 4).map(([userId, info]) => (
+                <Tooltip key={userId} label={info.name}>
+                  <Box>
+                    <Avatar info={info} ring />
+                  </Box>
+                </Tooltip>
+              ))}
+              {others.length > 4 && (
+                <Text fontSize="xs" color="muted" pl={2.5}>
+                  +{others.length - 4}
+                </Text>
+              )}
+            </HStack>
+          )}
+          <Button
+            size="sm"
+            variant="primary"
+            leftIcon={<Icon as={PiLinkBold} />}
+            onClick={handleCopy}
+          >
+            Share
+          </Button>
+          <IconButton
+            size="sm"
+            variant="ghost"
+            rounded="full"
+            aria-label={
+              colorMode === "dark"
+                ? "Switch to light mode"
+                : "Switch to dark mode"
+            }
+            icon={<Icon as={colorMode === "dark" ? PiSunBold : PiMoonBold} />}
+            onClick={toggleColorMode}
+          />
+        </HStack>
+      </Flex>
+
+      <Flex flex="1 0" minH={0} px={{ base: 0, md: 3 }} pb={{ base: 0, md: 3 }}>
+        <Sidebar
+          language={language}
+          currentUser={{ name, hue }}
+          users={users}
+          onLanguageChange={handleLanguageChange}
+          onLoadSample={() => handleLoadSample(false)}
+          onChangeName={(name) => name.length > 0 && setName(name)}
+          onChangeColor={() => setHue(generateHue())}
+        />
+        <ReadCodeConfirm
+          isOpen={readCodeConfirmOpen}
+          onClose={() => setReadCodeConfirmOpen(false)}
+          onConfirm={() => {
+            handleLoadSample(true);
+            setReadCodeConfirmOpen(false);
+          }}
+        />
+
+        <Box
+          flex={1}
+          minW={0}
+          h="100%"
+          bg="surface"
+          borderStyle="solid"
+          borderColor="line"
+          borderWidth={{ base: "1px 0 0", md: "1px" }}
+          rounded={{ base: "none", md: "container" }}
+          overflow="hidden"
+          pt={3}
+        >
+          <Editor
+            theme={colorMode === "dark" ? DARK_THEME : LIGHT_THEME}
+            language={language}
+            beforeMount={defineThemes}
+            options={{
+              automaticLayout: true,
+              fontFamily: `"Geist Mono Variable", ui-monospace, monospace`,
+              fontSize: 13.5,
+              lineHeight: 22,
+              minimap: { enabled: false },
+              bracketPairColorization: { enabled: false },
+              matchBrackets: "near",
+              renderLineHighlight: "line",
+              scrollbar: {
+                verticalScrollbarSize: 10,
+                horizontalScrollbarSize: 10,
+              },
+              overviewRulerBorder: false,
+              hideCursorInOverviewRuler: true,
+              padding: { bottom: 24 },
+            }}
+            onMount={(editor) => setEditor(editor)}
+          />
+        </Box>
+      </Flex>
+    </Flex>
+  );
+}
+
+/** Shows a toast for a notice from the collaboration client. */
+function showNotice(toast: ReturnType<typeof useToast>, notice: Notice) {
+  switch (notice.type) {
+    case "too-large":
+      toast({
+        id: "too-large",
+        title: "That's too much text",
+        description: `Pads are limited to ${notice.max.toLocaleString()} characters, so the change was undone.`,
+        status: "warning",
+        duration: 6000,
+        isClosable: true,
+      });
+      break;
+    case "rejected":
+      toast({
+        title: "An edit couldn't be saved",
+        description: "The pad has been resynchronized with the server.",
+        status: "warning",
+        duration: 6000,
+        isClosable: true,
+      });
+      break;
+    case "conflict":
+      toast({
+        title: "Reconnected with different content",
+        description: (
+          <>
+            Some of your recent edits may not have reached the server before it
+            reconnected. You can copy your previous version to recover them.
+            <Button
+              mt={2}
+              size="sm"
+              display="block"
+              variant="outline"
+              onClick={() => navigator.clipboard.writeText(notice.localText)}
+            >
+              Copy my previous version
+            </Button>
+          </>
+        ),
+        status: "warning",
+        duration: null,
+        isClosable: true,
+      });
+      break;
+  }
+}
+
+export default Pad;

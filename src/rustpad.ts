@@ -775,12 +775,19 @@ const generatedStyles = new Set<number>();
 function generateCssStyles(hue: number) {
   if (!generatedStyles.has(hue)) {
     generatedStyles.add(hue);
+    // Dark themes get a deeper, translucent selection so text stays legible.
     const css = `
       .monaco-editor .remote-selection-${hue} {
         background-color: hsla(${hue}, 90%, 80%, 0.5);
       }
       .monaco-editor .remote-cursor-${hue} {
         border-left: 2px solid hsl(${hue}, 90%, 25%);
+      }
+      .monaco-editor.vs-dark .remote-selection-${hue} {
+        background-color: hsla(${hue}, 70%, 50%, 0.28);
+      }
+      .monaco-editor.vs-dark .remote-cursor-${hue} {
+        border-left-color: hsl(${hue}, 85%, 65%);
       }
     `;
     const element = document.createElement("style");
