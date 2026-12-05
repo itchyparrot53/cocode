@@ -7,3 +7,5 @@ dist
 *.local
 pkg-node
 .gstack
+video/out
+video/public/brand

@@ -1,6 +1,6 @@
 # Common tasks for working on CoCode. Run `make help` for a list.
 
-.PHONY: help setup wasm server web fmt lint test build check docker up down
+.PHONY: help setup wasm server web fmt lint test build check docker up down video
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-8s %s\n", $$1, $$2}'
@@ -46,3 +46,6 @@ up: ## Start CoCode with Docker Compose
 
 down: ## Stop Docker Compose
 	docker compose down
+
+video: ## Render the explainer video (needs `npm install` in video/)
+	cd video && npm run render

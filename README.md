@@ -30,6 +30,13 @@ never loads anything from another site.
 CoCode is built on Eric Zhang's [Rustpad](https://github.com/ekzhang/rustpad). I
 built it with **Opus 5.5** in Claude Code.
 
+<div align="center">
+  <a href="docs/video/cocode-explainer.mp4">
+    <img src="docs/video/cocode-preview.gif" width="100%" alt="Coco assembling from code glyphs around two cursors, then the headline Write code together. Click to watch the full video." />
+  </a>
+  <p><a href="docs/video/cocode-explainer.mp4">Watch the 34-second tour</a></p>
+</div>
+
 <a name="why-cocode"></a>
 
 ## Why CoCode?
