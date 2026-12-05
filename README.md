@@ -249,6 +249,7 @@ docker compose up -d --build
 - [Architecture](docs/ARCHITECTURE.md)
 - [Deployment](docs/DEPLOYMENT.md)
 - [Brand kit](docs/brand/BRAND.md)
+- [Releasing](docs/RELEASING.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security](SECURITY.md)
 - [Changelog](CHANGELOG.md)

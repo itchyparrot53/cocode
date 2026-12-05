@@ -81,5 +81,7 @@ Changes to the sync protocol need tests on both sides: integration tests in
 - Brand: follow [docs/brand/BRAND.md](docs/brand/BRAND.md) for colour, type and
   Coco.
 
+Maintainers cut releases with [docs/RELEASING.md](docs/RELEASING.md).
+
 By contributing, you agree that your contributions are licensed under the
 [MIT License](LICENSE).
