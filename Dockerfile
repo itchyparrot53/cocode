@@ -5,14 +5,17 @@ COPY . .
 RUN cargo test --release
 RUN cargo build --release
 
-FROM --platform=amd64 rust:alpine AS wasm
+# The WebAssembly and frontend output is the same for every platform, so build
+# them natively on the build machine instead of under emulation. Debian 13
+# provides the glibc that recent wasm-bindgen releases need.
+FROM --platform=$BUILDPLATFORM rust:1-trixie AS wasm
 WORKDIR /home/rust/src
-RUN apk --no-cache add curl musl-dev
+RUN rustup target add wasm32-unknown-unknown
 RUN curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
 COPY . .
 RUN wasm-pack build cocode-wasm
 
-FROM --platform=amd64 node:lts-alpine AS frontend
+FROM --platform=$BUILDPLATFORM node:lts-alpine AS frontend
 WORKDIR /usr/src/app
 COPY package.json package-lock.json ./
 COPY --from=wasm /home/rust/src/cocode-wasm/pkg cocode-wasm/pkg

@@ -85,6 +85,14 @@ For the WebAssembly component, you can run tests in a headless browser with
 wasm-pack test --chrome --headless cocode-wasm
 ```
 
+The frontend tests (the sync client, language detection, pad links and Coco)
+run in Node, so they use a Node build of the WebAssembly module:
+
+```
+wasm-pack build cocode-wasm --target nodejs --out-dir pkg-node
+npm test
+```
+
 ## Configuration
 
 Although the default behavior of CoCode is to store documents solely in memory
