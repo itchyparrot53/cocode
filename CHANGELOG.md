@@ -27,7 +27,8 @@ by Eric Zhang.
 - Frontend test suite (Vitest) for the sync client, and CI for formatting, lint,
   tests, audits and builds.
 - Contributing guide, Code of Conduct, security policy, architecture and
-  deployment docs, and a brand kit.
+- A 34-second explainer video built with Remotion from the brand kit, in
+  `docs/video`, with its source in `video/`. deployment docs, and a brand kit.
 
 ### Changed
 
