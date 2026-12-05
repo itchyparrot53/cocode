@@ -17,6 +17,7 @@ import {
 import { FormEvent, useState } from "react";
 import {
   PiArrowRightBold,
+  PiLockSimpleBold,
   PiMoonBold,
   PiSunBold,
   PiXBold,
@@ -244,14 +245,24 @@ function Home() {
                     pr={12}
                     _hover={{ textDecoration: "none" }}
                   >
-                    <Text
-                      fontFamily="mono"
-                      fontSize="lg"
-                      letterSpacing="-0.04em"
-                      noOfLines={1}
-                    >
-                      {pad.id}
-                    </Text>
+                    <HStack spacing={2}>
+                      <Text
+                        fontFamily="mono"
+                        fontSize="lg"
+                        letterSpacing="-0.04em"
+                        noOfLines={1}
+                      >
+                        {pad.id}
+                      </Text>
+                      {pad.locked && (
+                        <Icon
+                          as={PiLockSimpleBold}
+                          color="muted"
+                          boxSize={3.5}
+                          aria-label="Password protected"
+                        />
+                      )}
+                    </HStack>
                     <Text fontSize="sm" color="muted" mt={1}>
                       {pad.language && pad.language !== "plaintext"
                         ? `${pad.language}, `

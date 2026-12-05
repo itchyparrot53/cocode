@@ -14,8 +14,9 @@ use tokio::time;
 use warp::{filters::BoxedFilter, http::StatusCode, ws::Ws, Filter, Rejection, Reply};
 
 use crate::database::Database;
-pub use crate::pad::{Limits, Pad};
+pub use crate::pad::{Limits, Pad, PasswordCheck};
 
+mod auth;
 pub mod database;
 mod ot;
 mod pad;
@@ -173,6 +174,7 @@ fn backend(state: ServerState) -> BoxedFilter<(impl Reply,)> {
         .and_then(socket_handler);
 
     let text = warp::path!("text" / String)
+        .and(warp::header::optional::<String>("x-cocode-password"))
         .and(state_filter.clone())
         .and_then(text_handler);
 
@@ -188,51 +190,67 @@ fn backend(state: ServerState) -> BoxedFilter<(impl Reply,)> {
     socket.or(text).or(stats).boxed()
 }
 
+/// Returns the pad for `id`, loading it from the database or creating it if
+/// it isn't in memory yet.
+async fn get_or_create(state: &ServerState, id: &str) -> Result<Arc<Pad>, StatusCode> {
+    use dashmap::mapref::entry::Entry;
+
+    if let Some(doc) = state.documents.get(id) {
+        return Ok(Arc::clone(&doc.pad));
+    }
+    if state.documents.len() >= state.max_documents {
+        warn!("refusing to create document {}: too many documents", id);
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    // Load from the database *before* taking the map entry, so that no lock is
+    // held across an await point.
+    let (loaded, password_hash) = match &state.database {
+        Some(db) => {
+            let hash = match db.password_hash(id).await {
+                Ok(hash) => hash,
+                Err(e) => {
+                    // Never open a pad whose lock state is unknown.
+                    error!("loading password for {}: {}", id, e);
+                    return Err(StatusCode::SERVICE_UNAVAILABLE);
+                }
+            };
+            (db.load(id).await.ok(), hash)
+        }
+        None => (None, None),
+    };
+    Ok(match state.documents.entry(id.to_string()) {
+        // Another connection created the document while we were loading.
+        Entry::Occupied(e) => Arc::clone(&e.get().pad),
+        Entry::Vacant(e) => {
+            let mut pad = match loaded {
+                Some(doc) => Pad::from_persisted(doc, state.limits),
+                None => Pad::new(state.limits),
+            };
+            if let Some(db) = &state.database {
+                pad = pad.with_passwords(db.clone(), id.to_string(), password_hash);
+            }
+            let pad = Arc::new(pad);
+            if let Some(db) = &state.database {
+                tokio::spawn(persister(id.to_string(), Arc::clone(&pad), db.clone()));
+            }
+            e.insert(Document::new(Arc::clone(&pad)));
+            pad
+        }
+    })
+}
+
 /// Handler for the `/api/socket/{id}` endpoint.
 async fn socket_handler(
     id: String,
     ws: Ws,
     state: ServerState,
 ) -> Result<Box<dyn Reply>, Rejection> {
-    use dashmap::mapref::entry::Entry;
-
     if !valid_id(&id) {
         return Ok(Box::new(StatusCode::BAD_REQUEST));
     }
-
-    let existing = state
-        .documents
-        .get(&id)
-        .map(|doc| Arc::clone(&doc.pad));
-    let pad = match existing {
-        Some(pad) => pad,
-        None => {
-            if state.documents.len() >= state.max_documents {
-                warn!("refusing to create document {}: too many documents", id);
-                return Ok(Box::new(StatusCode::SERVICE_UNAVAILABLE));
-            }
-            // Load from the database *before* taking the map entry, so that no
-            // lock is held across an await point.
-            let loaded = match &state.database {
-                Some(db) => db.load(&id).await.ok(),
-                None => None,
-            };
-            match state.documents.entry(id.clone()) {
-                // Another connection created the document while we were loading.
-                Entry::Occupied(e) => Arc::clone(&e.get().pad),
-                Entry::Vacant(e) => {
-                    let pad = Arc::new(match loaded {
-                        Some(doc) => Pad::from_persisted(doc, state.limits),
-                        None => Pad::new(state.limits),
-                    });
-                    if let Some(db) = &state.database {
-                        tokio::spawn(persister(id, Arc::clone(&pad), db.clone()));
-                    }
-                    e.insert(Document::new(Arc::clone(&pad)));
-                    pad
-                }
-            }
-        }
+    let pad = match get_or_create(&state, &id).await {
+        Ok(pad) => pad,
+        Err(status) => return Ok(Box::new(status)),
     };
 
     // Allow the largest permitted document as a single JSON message, with
@@ -244,28 +262,63 @@ async fn socket_handler(
     })))
 }
 
-/// Handler for the `/api/text/{id}` endpoint.
-async fn text_handler(id: String, state: ServerState) -> Result<Box<dyn Reply>, Rejection> {
+/// Handler for the `/api/text/{id}` endpoint. Locked pads need the password
+/// in the `X-CoCode-Password` header.
+async fn text_handler(
+    id: String,
+    password: Option<String>,
+    state: ServerState,
+) -> Result<Box<dyn Reply>, Rejection> {
     if !valid_id(&id) {
         return Ok(Box::new(StatusCode::BAD_REQUEST));
     }
-    let existing = state
-        .documents
-        .get(&id)
-        .map(|doc| Arc::clone(&doc.pad));
-    Ok(Box::new(match existing {
-        Some(pad) => pad.text(),
-        None => {
-            if let Some(db) = &state.database {
-                db.load(&id)
-                    .await
-                    .map(|document| document.text)
-                    .unwrap_or_default()
-            } else {
-                String::new()
+    let mut pad = state.documents.get(&id).map(|doc| Arc::clone(&doc.pad));
+    if pad.is_none() {
+        if let Some(db) = &state.database {
+            match db.password_hash(&id).await {
+                // Load locked pads so attempts go through their rate limiter.
+                Ok(Some(_)) => match get_or_create(&state, &id).await {
+                    Ok(loaded) => pad = Some(loaded),
+                    Err(status) => return Ok(Box::new(status)),
+                },
+                Ok(None) => {}
+                Err(_) => return Ok(Box::new(StatusCode::SERVICE_UNAVAILABLE)),
             }
         }
-    }))
+    }
+    let Some(pad) = pad else {
+        let text = match &state.database {
+            Some(db) => db
+                .load(&id)
+                .await
+                .map(|document| document.text)
+                .unwrap_or_default(),
+            None => String::new(),
+        };
+        return Ok(Box::new(text));
+    };
+    if pad.locked() {
+        let check = match &password {
+            Some(password) => pad.check_password(password).await,
+            None => PasswordCheck::Wrong,
+        };
+        match check {
+            PasswordCheck::Ok => {}
+            PasswordCheck::Wrong => {
+                return Ok(Box::new(warp::reply::with_status(
+                    "This pad is password protected.",
+                    StatusCode::UNAUTHORIZED,
+                )))
+            }
+            PasswordCheck::TooManyAttempts => {
+                return Ok(Box::new(warp::reply::with_status(
+                    "Too many attempts. Try again in a minute.",
+                    StatusCode::TOO_MANY_REQUESTS,
+                )))
+            }
+        }
+    }
+    Ok(Box::new(pad.text()))
 }
 
 /// Handler for the `/api/stats` endpoint.

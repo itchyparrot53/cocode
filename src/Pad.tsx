@@ -19,10 +19,12 @@ import useLocalStorageState from "use-local-storage-state";
 
 import exampleCode from "../cocode-server/src/pad.rs?raw";
 import ConnectionStatus, { Connection } from "./ConnectionStatus";
+import LockScreen from "./LockScreen";
+import PasswordMenu from "./PasswordMenu";
 import ReadCodeConfirm from "./ReadCodeConfirm";
 import Sidebar from "./Sidebar";
 import { Avatar } from "./User";
-import CoCode, { Notice, UserInfo } from "./cocode";
+import CoCode, { AuthError, LockState, Notice, UserInfo } from "./cocode";
 import languages from "./languages.json";
 import { DARK_THEME, LIGHT_THEME, defineThemes } from "./monacoThemes";
 import { generateName, isLegacyName } from "./names";
@@ -60,7 +62,16 @@ function Pad({ id }: PadProps) {
   });
   const [editor, setEditor] = useState<editor.IStandaloneCodeEditor>();
   const client = useRef<CoCode>();
-  const { touch } = useRecentPads();
+  const { touch, setLocked } = useRecentPads();
+  const [lock, setLock] = useState<LockState>({
+    locked: false,
+    available: false,
+  });
+  const [auth, setAuth] = useState<{
+    error: AuthError | null;
+    responseId: number;
+  } | null>(null);
+  const previousLocked = useRef<boolean | null>(null);
   const [readCodeConfirmOpen, setReadCodeConfirmOpen] = useState(false);
 
   const documentUrl = `${window.location.origin}${window.location.pathname}#${id}`;
@@ -97,6 +108,14 @@ function Pad({ id }: PadProps) {
           }
         },
         onChangeUsers: setUsers,
+        passwordKey: id,
+        onAuthRequired: (error) =>
+          setAuth((current) => ({
+            error,
+            responseId: (current?.responseId ?? 0) + 1,
+          })),
+        onAuthenticated: () => setAuth(null),
+        onLockChange: setLock,
       });
       return () => {
         client.current?.dispose();
@@ -104,6 +123,28 @@ function Pad({ id }: PadProps) {
       };
     }
   }, [id, editor, toast, setUsers]);
+
+  // Announce lock changes made while the pad is open, and remember them for
+  // the recent pads list.
+  useEffect(() => {
+    if (
+      previousLocked.current !== null &&
+      previousLocked.current !== lock.locked
+    ) {
+      toast({
+        title: lock.locked ? "Pad locked" : "Password removed",
+        description: lock.locked
+          ? "Anyone opening this pad now needs the password."
+          : "Anyone with the link can open this pad again.",
+        status: "info",
+        duration: 3000,
+        isClosable: true,
+      });
+    }
+    previousLocked.current = lock.locked;
+    setLocked(id, lock.locked);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lock.locked]);
 
   useEffect(() => {
     if (connection === "connected") {
@@ -216,6 +257,10 @@ function Pad({ id }: PadProps) {
               )}
             </HStack>
           )}
+          <PasswordMenu
+            lock={lock}
+            onSetPassword={(password) => client.current?.setPassword(password)}
+          />
           <Button
             size="sm"
             variant="primary"
@@ -269,7 +314,16 @@ function Pad({ id }: PadProps) {
           rounded={{ base: "none", md: "container" }}
           overflow="hidden"
           pt={3}
+          position="relative"
         >
+          {auth && (
+            <LockScreen
+              error={auth.error}
+              responseId={auth.responseId}
+              homeHref={homeHref()}
+              onSubmit={(password) => client.current?.authenticate(password)}
+            />
+          )}
           <Editor
             theme={colorMode === "dark" ? DARK_THEME : LIGHT_THEME}
             language={language}
@@ -316,6 +370,15 @@ function showNotice(toast: ReturnType<typeof useToast>, notice: Notice) {
       toast({
         title: "An edit couldn't be saved",
         description: "The pad has been resynchronized with the server.",
+        status: "warning",
+        duration: 6000,
+        isClosable: true,
+      });
+      break;
+    case "password-error":
+      toast({
+        title: "Couldn't update the password",
+        description: notice.message,
         status: "warning",
         duration: 6000,
         isClosable: true,
