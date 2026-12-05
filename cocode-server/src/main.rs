@@ -56,6 +56,7 @@ async fn main() {
             ..defaults
         },
         max_documents: env_or("MAX_DOCUMENTS", ServerConfig::default().max_documents),
+        retention_days: env_or("RETENTION_DAYS", 0),
     };
 
     let (filter, handle) = server_with_handle(config);

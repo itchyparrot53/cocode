@@ -127,6 +127,8 @@ function Pad({ id }: PadProps) {
         onLockChange: setLock,
         onReady: () => setReady(true),
         onFollowStop: () => setFollowing(null),
+        onServerInfo: ({ persistent, keepDays }) =>
+          setStorageNote(storageNoteFor(persistent, keepDays)),
       });
       const contentListener = editor.onDidChangeModelContent(() =>
         setEmpty(model.getValueLength() === 0),
@@ -465,6 +467,15 @@ function Pad({ id }: PadProps) {
       </Flex>
     </Flex>
   );
+}
+
+/** Describes how long this server keeps pads, for the sidebar. */
+function storageNoteFor(persistent: boolean, keepDays: number): string {
+  const days = `${keepDays} ${keepDays === 1 ? "day" : "days"}`;
+  if (persistent && keepDays === 0) return "It's saved on the server.";
+  if (persistent)
+    return `It's saved on the server and deleted after ${days} without edits.`;
+  return `It's kept for ${days} after everyone leaves, and lost if the server restarts.`;
 }
 
 /** Shows a toast for a notice from the collaboration client. */

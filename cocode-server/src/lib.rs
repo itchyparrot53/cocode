@@ -83,6 +83,8 @@ pub struct ServerConfig {
     pub limits: Limits,
     /// Maximum number of documents held in memory at once.
     pub max_documents: usize,
+    /// Days a saved document is kept without edits; 0 keeps it forever.
+    pub retention_days: u32,
 }
 
 impl Default for ServerConfig {
@@ -92,6 +94,7 @@ impl Default for ServerConfig {
             database: None,
             limits: Limits::default(),
             max_documents: 10_000,
+            retention_days: 0,
         }
     }
 }
@@ -135,10 +138,18 @@ pub fn server_with_handle(config: ServerConfig) -> (BoxedFilter<(impl Reply,)>, 
     let state = ServerState {
         documents: Default::default(),
         database: config.database,
-        limits: config.limits,
+        limits: Limits {
+            expiry_days: config.expiry_days,
+            retention_days: config.retention_days,
+            ..config.limits
+        },
         max_documents: config.max_documents,
     };
-    tokio::spawn(cleaner(state.clone(), config.expiry_days));
+    tokio::spawn(cleaner(
+        state.clone(),
+        config.expiry_days,
+        config.retention_days,
+    ));
     let handle = ServerHandle {
         state: state.clone(),
     };
@@ -341,8 +352,9 @@ async fn stats_handler(start_time: u64, state: ServerState) -> Result<impl Reply
 const HOUR: Duration = Duration::from_secs(3600);
 
 /// Reclaims memory for documents that have no connections and have been idle
-/// for longer than the expiry period.
-async fn cleaner(state: ServerState, expiry_days: u32) {
+/// for longer than the expiry period, and deletes saved documents past the
+/// retention period.
+async fn cleaner(state: ServerState, expiry_days: u32, retention_days: u32) {
     let expiry = HOUR * 24 * expiry_days;
     loop {
         time::sleep(HOUR).await;
@@ -362,6 +374,27 @@ async fn cleaner(state: ServerState, expiry_days: u32) {
                 doc.pad.connections() == 0 && doc.pad.idle_time() > expiry
             });
         }
+        if let (Some(db), true) = (&state.database, retention_days > 0) {
+            apply_retention(&state, db, retention_days).await;
+        }
+    }
+}
+
+/// Deletes saved documents unchanged for `days`, sparing any in memory.
+async fn apply_retention(state: &ServerState, db: &Database, days: u32) {
+    let open: Vec<String> = state.documents.iter().map(|e| e.key().clone()).collect();
+    if let Err(e) = db.touch(&open).await {
+        error!("retention: could not mark open documents: {}", e);
+        return;
+    }
+    let now = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    match db.delete_unchanged_since(now - i64::from(days) * 86_400).await {
+        Ok(0) => {}
+        Ok(n) => info!("retention: deleted {} documents unchanged for {} days", n, days),
+        Err(e) => error!("retention: could not delete old documents: {}", e),
     }
 }
 

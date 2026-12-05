@@ -23,6 +23,12 @@ export type Notice =
 /** Why the server is asking for the password again. */
 export type AuthError = "wrong" | "too-many";
 
+/**
+ * How the server stores pads: saved to disk or only in memory, and for how
+ * many days (0 = indefinitely, when saved).
+ */
+export type ServerInfo = { persistent: boolean; keepDays: number };
+
 /** Whether the pad is locked, and whether the server supports passwords. */
 export type LockState = { locked: boolean; available: boolean };
 
@@ -42,6 +48,8 @@ export type CoCodeOptions = {
   readonly onLockChange?: (state: LockState) => void;
   /** Called whenever the pad is in sync with the server and editable. */
   readonly onReady?: () => void;
+  /** Called with how this server stores pads, once connected. */
+  readonly onServerInfo?: (info: ServerInfo) => void;
   /** Called when following a collaborator ends (they left, or we typed). */
   readonly onFollowStop?: () => void;
   /** Key under which this tab remembers the pad's password. */
@@ -375,6 +383,10 @@ class CoCode {
       this.maxDocChars = msg.Config.max_doc_chars;
       this.passwordsAvailable = msg.Config.passwords;
       this.emitLockState();
+      this.options.onServerInfo?.({
+        persistent: msg.Config.persistent,
+        keepDays: msg.Config.keep_days,
+      });
     } else if (msg.Snapshot !== undefined) {
       this.handleSnapshot(msg.Snapshot.revision, msg.Snapshot.text);
     } else if (msg.Reject !== undefined) {
@@ -890,7 +902,12 @@ type RejectReason =
 
 type ServerMsg = {
   Identity?: number;
-  Config?: { max_doc_chars: number; passwords: boolean };
+  Config?: {
+    max_doc_chars: number;
+    passwords: boolean;
+    persistent: boolean;
+    keep_days: number;
+  };
   AuthFailed?: "WrongPassword" | "TooManyAttempts";
   Locked?: boolean;
   PasswordError?: string;
