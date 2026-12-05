@@ -10,7 +10,7 @@ publish = false
 
 [dependencies]
 anyhow = "1.0.86"
-argon2 = "0.5"
+argon2 = "0.6"
 bytecount = "0.6"
 dashmap = "6"
 dotenvy = "0.15"
