@@ -35,7 +35,7 @@ async fn shutdown_signal() {
 
 #[tokio::main]
 async fn main() {
-    dotenv::dotenv().ok();
+    dotenvy::dotenv().ok();
     pretty_env_logger::init();
 
     let port: u16 = env_or("PORT", 3030);
