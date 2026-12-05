@@ -1,4 +1,12 @@
-import { Box, Flex, HStack, Icon, Text, useToast } from "@chakra-ui/react";
+import {
+  Box,
+  Button,
+  Flex,
+  HStack,
+  Icon,
+  Text,
+  useToast,
+} from "@chakra-ui/react";
 import Editor from "@monaco-editor/react";
 import { editor } from "monaco-editor/esm/vs/editor/editor.api";
 import { useEffect, useRef, useState } from "react";
@@ -11,7 +19,7 @@ import ReadCodeConfirm from "./ReadCodeConfirm";
 import Sidebar from "./Sidebar";
 import animals from "./animals.json";
 import languages from "./languages.json";
-import Rustpad, { UserInfo } from "./rustpad";
+import Rustpad, { Notice, UserInfo } from "./rustpad";
 import useHash from "./useHash";
 
 function getWsUri(id: string) {
@@ -31,9 +39,9 @@ function generateHue() {
 function App() {
   const toast = useToast();
   const [language, setLanguage] = useState("plaintext");
-  const [connection, setConnection] = useState<
-    "connected" | "disconnected" | "desynchronized"
-  >("disconnected");
+  const [connection, setConnection] = useState<"connected" | "disconnected">(
+    "disconnected",
+  );
   const [users, setUsers] = useState<Record<number, UserInfo>>({});
   const [name, setName] = useLocalStorageState("name", {
     defaultValue: generateName,
@@ -60,15 +68,7 @@ function App() {
         editor,
         onConnected: () => setConnection("connected"),
         onDisconnected: () => setConnection("disconnected"),
-        onDesynchronized: () => {
-          setConnection("desynchronized");
-          toast({
-            title: "Desynchronized with server",
-            description: "Please save your work and refresh the page.",
-            status: "error",
-            duration: null,
-          });
-        },
+        onNotice: (notice) => showNotice(toast, notice),
         onChangeLanguage: (language) => {
           if (languages.includes(language)) {
             setLanguage(language);
@@ -210,6 +210,53 @@ function App() {
       <Footer />
     </Flex>
   );
+}
+
+/** Shows a toast for a notice from the collaboration client. */
+function showNotice(toast: ReturnType<typeof useToast>, notice: Notice) {
+  switch (notice.type) {
+    case "too-large":
+      toast({
+        id: "too-large",
+        title: "That's too much text",
+        description: `Documents are limited to ${notice.max.toLocaleString()} characters, so the change was undone.`,
+        status: "warning",
+        duration: 6000,
+        isClosable: true,
+      });
+      break;
+    case "rejected":
+      toast({
+        title: "An edit couldn't be saved",
+        description: "The document has been resynchronized with the server.",
+        status: "warning",
+        duration: 6000,
+        isClosable: true,
+      });
+      break;
+    case "conflict":
+      toast({
+        title: "Reconnected with different content",
+        description: (
+          <>
+            Some of your recent edits may not have reached the server before it
+            reconnected. You can copy your previous version to recover them.
+            <Button
+              mt={2}
+              size="sm"
+              display="block"
+              onClick={() => navigator.clipboard.writeText(notice.localText)}
+            >
+              Copy my previous version
+            </Button>
+          </>
+        ),
+        status: "warning",
+        duration: null,
+        isClosable: true,
+      });
+      break;
+  }
 }
 
 export default App;

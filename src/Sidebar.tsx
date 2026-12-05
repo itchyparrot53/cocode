@@ -22,7 +22,7 @@ import type { UserInfo } from "./rustpad";
 
 export type SidebarProps = {
   documentId: string;
-  connection: "connected" | "disconnected" | "desynchronized";
+  connection: "connected" | "disconnected";
   darkMode: boolean;
   language: string;
   currentUser: UserInfo;

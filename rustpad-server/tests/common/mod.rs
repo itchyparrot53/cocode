@@ -11,9 +11,44 @@ impl JsonSocket {
     }
 
     pub async fn recv(&mut self) -> Result<Value> {
-        let msg = self.0.recv().await?;
-        let msg = msg.to_str().map_err(|_| anyhow!("non-string message"))?;
-        Ok(serde_json::from_str(msg)?)
+        loop {
+            let msg = self.0.recv().await?;
+            if msg.is_ping() || msg.is_pong() {
+                continue; // Heartbeats are not part of the protocol under test.
+            }
+            let msg = msg.to_str().map_err(|_| anyhow!("non-string message"))?;
+            return Ok(serde_json::from_str(msg)?);
+        }
+    }
+
+    /// Receives the connection handshake: `Identity`, `Config` and `Snapshot`.
+    /// Returns the user ID, snapshot revision, and snapshot text.
+    pub async fn recv_handshake(&mut self) -> Result<(u64, u64, String)> {
+        let identity = self.recv().await?;
+        let id = identity["Identity"]
+            .as_u64()
+            .ok_or_else(|| anyhow!("expected Identity, got {}", identity))?;
+        let config = self.recv().await?;
+        if config.get("Config").is_none() {
+            return Err(anyhow!("expected Config, got {}", config));
+        }
+        let (revision, text) = self.recv_snapshot().await?;
+        Ok((id, revision, text))
+    }
+
+    /// Receives a `Snapshot`, returning its revision and text.
+    pub async fn recv_snapshot(&mut self) -> Result<(u64, String)> {
+        let msg = self.recv().await?;
+        let snapshot = msg
+            .get("Snapshot")
+            .ok_or_else(|| anyhow!("expected Snapshot, got {}", msg))?;
+        let revision = snapshot["revision"]
+            .as_u64()
+            .ok_or_else(|| anyhow!("missing revision"))?;
+        let text = snapshot["text"]
+            .as_str()
+            .ok_or_else(|| anyhow!("missing text"))?;
+        Ok((revision, text.to_string()))
     }
 
     pub async fn recv_closed(&mut self) -> Result<()> {

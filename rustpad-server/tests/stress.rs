@@ -6,7 +6,7 @@ use anyhow::{anyhow, Result};
 use common::*;
 use log::info;
 use operational_transform::OperationSeq;
-use rustpad_server::{server, ServerConfig};
+use rustpad_server::{server, Limits, ServerConfig};
 use serde_json::{json, Value};
 use tokio::time::Instant;
 
@@ -20,12 +20,10 @@ async fn test_lost_wakeups() -> Result<()> {
     expect_text(&filter, "stress", "").await;
 
     let mut client = connect(&filter, "stress").await?;
-    let msg = client.recv().await?;
-    assert_eq!(msg, json!({ "Identity": 0 }));
+    assert_eq!(client.recv_handshake().await?.0, 0);
 
     let mut client2 = connect(&filter, "stress").await?;
-    let msg = client2.recv().await?;
-    assert_eq!(msg, json!({ "Identity": 1 }));
+    assert_eq!(client2.recv_handshake().await?.0, 1);
 
     let mut revision = 0;
     for i in 0..100 {
@@ -74,13 +72,18 @@ async fn test_lost_wakeups() -> Result<()> {
 #[tokio::test]
 async fn test_large_document() -> Result<()> {
     pretty_env_logger::try_init().ok();
-    let filter = server(ServerConfig::default());
+    let filter = server(ServerConfig {
+        limits: Limits {
+            max_doc_chars: 256 * 1024,
+            ..Limits::default()
+        },
+        ..ServerConfig::default()
+    });
 
     expect_text(&filter, "stress", "").await;
 
     let mut client = connect(&filter, "stress").await?;
-    let msg = client.recv().await?;
-    assert_eq!(msg, json!({ "Identity": 0 }));
+    assert_eq!(client.recv_handshake().await?.0, 0);
 
     let mut operation = OperationSeq::default();
     operation.insert(&"a".repeat(5000));
@@ -102,7 +105,18 @@ async fn test_large_document() -> Result<()> {
         }
     });
     client.send(&msg).await;
-    client.recv_closed().await?;
+
+    // The oversized edit is rejected with a reason, and the client is
+    // resynchronized instead of being disconnected.
+    let msg = client.recv().await?;
+    assert_eq!(msg, json!({ "Reject": { "TooLarge": { "max": 256 * 1024 } } }));
+    assert_eq!(client.recv_snapshot().await?, (1, "a".repeat(5000)));
+
+    // Normal editing continues on the same connection.
+    let msg = json!({ "Edit": { "revision": 1, "operation": [5000, "b"] } });
+    client.send(&msg).await;
+    client.recv().await?;
+    expect_text(&filter, "stress", &format!("{}b", "a".repeat(5000))).await;
 
     Ok(())
 }

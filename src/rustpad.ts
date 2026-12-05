@@ -6,16 +6,27 @@ import type {
 } from "monaco-editor/esm/vs/editor/editor.api";
 import { OpSeq } from "rustpad-wasm";
 
+/** Something the user should be told about. */
+export type Notice =
+  /** A local edit would have made the document larger than the server allows. */
+  | { type: "too-large"; max: number }
+  /** The server refused an edit for another reason. */
+  | { type: "rejected"; message: string }
+  /**
+   * After reconnecting, the server's copy differed from ours and some local
+   * changes could not be merged. `localText` is what the user had.
+   */
+  | { type: "conflict"; localText: string };
+
 /** Options passed in to the Rustpad constructor. */
 export type RustpadOptions = {
   readonly uri: string;
   readonly editor: editor.IStandaloneCodeEditor;
   readonly onConnected?: () => void;
   readonly onDisconnected?: () => void;
-  readonly onDesynchronized?: () => void;
   readonly onChangeLanguage?: (language: string) => void;
   readonly onChangeUsers?: (users: Record<number, UserInfo>) => void;
-  readonly reconnectInterval?: number;
+  readonly onNotice?: (notice: Notice) => void;
 };
 
 /** A user currently editing the document. */
@@ -24,18 +35,26 @@ export type UserInfo = {
   readonly hue: number;
 };
 
+/** Matches UTF-16 surrogates, i.e. characters outside the Basic Multilingual Plane. */
+const SURROGATE = /[\uD800-\uDFFF]/;
+
+/** Reconnect delays grow exponentially from this base up to the maximum. */
+const RECONNECT_BASE_MS = 500;
+const RECONNECT_MAX_MS = 15000;
+
 /** Browser client for Rustpad. */
 class Rustpad {
   private ws?: WebSocket;
   private connecting?: boolean;
-  private recentFailures: number = 0;
+  private disposed = false;
+  private reconnectAttempts = 0;
+  private reconnectTimer?: number;
   private readonly model: editor.ITextModel;
   private readonly onChangeHandle: IDisposable;
   private readonly onCursorHandle: IDisposable;
   private readonly onSelectionHandle: IDisposable;
   private readonly beforeUnload: (event: BeforeUnloadEvent) => void;
-  private readonly tryConnectId: number;
-  private readonly resetFailuresId: number;
+  private readonly wake: () => void;
 
   // Client-server state
   private me: number = -1;
@@ -46,14 +65,31 @@ class Rustpad {
   private userCursors: Record<number, CursorData> = {};
   private myInfo?: UserInfo;
   private cursorData: CursorData = { cursors: [], selections: [] };
+  private maxDocChars = Infinity;
+  /** Whether the current connection has received its snapshot. */
+  private live = false;
+  /** Whether we have ever synchronized with the server. */
+  private synced = false;
+  /** Set after a rejected edit: the next snapshot replaces local content. */
+  private forceAdopt = false;
+
+  // The server's text as of `revision`, kept lazily as a base string plus
+  // operations still to be applied to it.
+  private serverBase: string = "";
+  private serverOps: OpSeq[] = [];
 
   // Intermittent local editor state
   private lastValue: string = "";
+  /** Whether `lastValue` contains characters outside the BMP. */
+  private astral: boolean = false;
   private ignoreChanges: boolean = false;
   private oldDecorations: string[] = [];
 
   constructor(readonly options: RustpadOptions) {
     this.model = options.editor.getModel()!;
+    this.setLastValue(this.model.getValue());
+    // Don't allow edits until we have the server's copy of the document.
+    options.editor.updateOptions({ readOnly: true });
     this.onChangeHandle = options.editor.onDidChangeModelContent((e) =>
       this.onChange(e),
     );
@@ -67,7 +103,7 @@ class Rustpad {
       cursorUpdate();
     });
     this.beforeUnload = (event: BeforeUnloadEvent) => {
-      if (this.outstanding) {
+      if (this.outstanding || this.buffer) {
         event.preventDefault();
         event.returnValue = "";
       } else {
@@ -76,23 +112,32 @@ class Rustpad {
     };
     window.addEventListener("beforeunload", this.beforeUnload);
 
-    const interval = options.reconnectInterval ?? 1000;
+    // Reconnect straight away when the network comes back or the tab is
+    // focused again, instead of waiting for the backoff timer.
+    this.wake = () => {
+      if (document.visibilityState === "visible" && !this.ws) {
+        this.reconnectAttempts = 0;
+        window.clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = undefined;
+        this.tryConnect();
+      }
+    };
+    window.addEventListener("online", this.wake);
+    document.addEventListener("visibilitychange", this.wake);
+
     this.tryConnect();
-    this.tryConnectId = window.setInterval(() => this.tryConnect(), interval);
-    this.resetFailuresId = window.setInterval(
-      () => (this.recentFailures = 0),
-      15 * interval,
-    );
   }
 
   /** Destroy this Rustpad instance and close any sockets. */
   dispose() {
-    window.clearInterval(this.tryConnectId);
-    window.clearInterval(this.resetFailuresId);
+    this.disposed = true;
+    window.clearTimeout(this.reconnectTimer);
     this.onSelectionHandle.dispose();
     this.onCursorHandle.dispose();
     this.onChangeHandle.dispose();
     window.removeEventListener("beforeunload", this.beforeUnload);
+    window.removeEventListener("online", this.wake);
+    document.removeEventListener("visibilitychange", this.wake);
     this.ws?.close();
   }
 
@@ -117,37 +162,32 @@ class Rustpad {
    *
    * Liveness Invariant: After this WebSocket connection closes, either through
    * error or successful end, both `this.connecting` and `this.ws` will be set
-   * to falsy values.
+   * to falsy values, and another attempt is scheduled.
    */
   private tryConnect() {
-    if (this.connecting || this.ws) return;
+    if (this.disposed || this.connecting || this.ws) return;
     this.connecting = true;
     const ws = new WebSocket(this.options.uri);
     ws.onopen = () => {
       this.connecting = false;
       this.ws = ws;
+      this.live = false;
       this.options.onConnected?.();
       this.users = {};
       this.options.onChangeUsers?.(this.users);
       this.sendInfo();
       this.sendCursorData();
-      if (this.outstanding) {
-        this.sendOperation(this.outstanding);
-      }
+      // Pending edits are resent once the server's snapshot arrives.
     };
     ws.onclose = () => {
-      if (this.ws) {
+      if (this.ws === ws) {
         this.ws = undefined;
+        this.live = false;
         this.options.onDisconnected?.();
-        if (++this.recentFailures >= 5) {
-          // If we disconnect 5 times within 15 reconnection intervals, then the
-          // client is likely desynchronized and needs to refresh.
-          this.dispose();
-          this.options.onDesynchronized?.();
-        }
       } else {
         this.connecting = false;
       }
+      this.scheduleReconnect();
     };
     ws.onmessage = ({ data }) => {
       if (typeof data === "string") {
@@ -156,9 +196,30 @@ class Rustpad {
     };
   }
 
+  /** Schedules a reconnection attempt with exponential backoff and jitter. */
+  private scheduleReconnect() {
+    if (this.disposed || this.reconnectTimer !== undefined) return;
+    const ceiling = Math.min(
+      RECONNECT_MAX_MS,
+      RECONNECT_BASE_MS * 2 ** this.reconnectAttempts,
+    );
+    this.reconnectAttempts++;
+    const delay = ceiling * (0.5 + Math.random() * 0.5);
+    this.reconnectTimer = window.setTimeout(() => {
+      this.reconnectTimer = undefined;
+      this.tryConnect();
+    }, delay);
+  }
+
   private handleMessage(msg: ServerMsg) {
     if (msg.Identity !== undefined) {
       this.me = msg.Identity;
+    } else if (msg.Config !== undefined) {
+      this.maxDocChars = msg.Config.max_doc_chars;
+    } else if (msg.Snapshot !== undefined) {
+      this.handleSnapshot(msg.Snapshot.revision, msg.Snapshot.text);
+    } else if (msg.Reject !== undefined) {
+      this.handleReject(msg.Reject);
     } else if (msg.History !== undefined) {
       const { start, operations } = msg.History;
       if (start > this.revision) {
@@ -200,11 +261,115 @@ class Rustpad {
     }
   }
 
+  /**
+   * Reconciles local state with the server's full copy of the document. This
+   * happens on every (re)connection, and whenever the server asks us to
+   * resynchronize, e.g. after a restart or a rejected edit.
+   */
+  private handleSnapshot(revision: number, text: string) {
+    const local = this.lastValue;
+    const oldServer = this.serverText();
+    const outstanding = this.outstanding;
+    const buffer = this.buffer;
+    const pending = composeOps(outstanding, buffer);
+
+    this.revision = revision;
+    this.serverBase = text;
+    this.serverOps = [];
+    this.outstanding = undefined;
+    this.buffer = undefined;
+    this.live = true;
+    this.reconnectAttempts = 0;
+    if (!this.synced) {
+      this.synced = true;
+      this.options.editor.updateOptions({ readOnly: false });
+    }
+
+    if (this.forceAdopt) {
+      // Our last edit was rejected; take the server's copy as-is.
+      this.forceAdopt = false;
+      this.setText(text);
+      return;
+    }
+    if (local === text) {
+      // Already in sync (e.g. our pending edit was applied before we dropped).
+      return;
+    }
+    if (pending && oldServer === text) {
+      // The server has exactly what we last saw, so our pending edits still
+      // apply cleanly on top of it.
+      this.outstanding = pending;
+      this.sendOperation(pending);
+      return;
+    }
+    if (outstanding && buffer && oldServer !== null) {
+      // The outstanding edit made it to the server, but the buffer didn't.
+      if (outstanding.apply(oldServer) === text) {
+        this.outstanding = buffer;
+        this.sendOperation(buffer);
+        return;
+      }
+    }
+    if (revision === 0 && text === "") {
+      // The server has never seen this document, most likely because it
+      // restarted without persistence. Restore it from our copy. The server
+      // only accepts this if nobody else has restored it first.
+      const op = OpSeq.new();
+      op.insert(local);
+      this.outstanding = op;
+      this.sendOperation(op, true);
+      return;
+    }
+    // The server's copy has diverged from ours: the server wins.
+    this.setText(text);
+    if (pending) {
+      this.options.onNotice?.({ type: "conflict", localText: local });
+    }
+  }
+
+  private handleReject(reason: RejectReason) {
+    // The server dropped our outstanding edit and will send a snapshot next.
+    // Stop sending until then, and adopt the snapshot when it arrives.
+    this.outstanding = undefined;
+    this.buffer = undefined;
+    this.live = false;
+    this.forceAdopt = true;
+    if (reason === "NotEmpty") {
+      return; // Another client restored the document first; nothing lost.
+    }
+    if (typeof reason === "object" && "TooLarge" in reason) {
+      this.options.onNotice?.({ type: "too-large", max: reason.TooLarge.max });
+    } else if (typeof reason === "object" && "Invalid" in reason) {
+      this.options.onNotice?.({ type: "rejected", message: reason.Invalid });
+    }
+  }
+
+  /** Returns the server's text as of `this.revision`, or null if unknown. */
+  private serverText(): string | null {
+    let text: string | undefined = this.serverBase;
+    for (const op of this.serverOps) {
+      text = op.apply(text);
+      if (text === undefined) return null;
+    }
+    this.serverBase = text;
+    this.serverOps = [];
+    return text;
+  }
+
+  /** Records an operation that the server has applied. */
+  private trackServerOp(operation: OpSeq) {
+    this.serverOps.push(operation);
+    if (this.serverOps.length >= 200) {
+      this.serverText(); // Materialize to keep the list bounded.
+    }
+  }
+
   private serverAck() {
     if (!this.outstanding) {
       console.warn("Received serverAck with no outstanding operation.");
       return;
     }
+    this.trackServerOp(this.outstanding);
     this.outstanding = this.buffer;
     this.buffer = undefined;
     if (this.outstanding) {
@@ -213,21 +378,22 @@ class Rustpad {
   }
 
   private applyServer(operation: OpSeq) {
+    this.trackServerOp(operation);
     if (this.outstanding) {
       const pair = this.outstanding.transform(operation)!;
       this.outstanding = pair.first();
       operation = pair.second();
-      if (this.buffer) {
-        const pair = this.buffer.transform(operation)!;
-        this.buffer = pair.first();
-        operation = pair.second();
-      }
+    }
+    if (this.buffer) {
+      const pair = this.buffer.transform(operation)!;
+      this.buffer = pair.first();
+      operation = pair.second();
     }
     this.applyOperation(operation);
   }
 
   private applyClient(operation: OpSeq) {
-    if (!this.outstanding) {
+    if (this.live && !this.outstanding) {
       this.sendOperation(operation);
       this.outstanding = operation;
     } else if (!this.buffer) {
@@ -238,9 +404,12 @@ class Rustpad {
     this.transformCursors(operation);
   }
 
-  private sendOperation(operation: OpSeq) {
+  private sendOperation(operation: OpSeq, restore = false) {
     const op = operation.to_string();
-    this.ws?.send(`{"Edit":{"revision":${this.revision},"operation":${op}}}`);
+    const extra = restore ? `,"restore":true` : "";
+    this.ws?.send(
+      `{"Edit":{"revision":${this.revision},"operation":${op}${extra}}}`,
+    );
   }
 
   private sendInfo() {
@@ -255,17 +424,83 @@ class Rustpad {
     }
   }
 
+  private setLastValue(value: string) {
+    this.lastValue = value;
+    this.astral = SURROGATE.test(value);
+  }
+
+  /**
+   * Replaces the editor's content with `text`, editing only the range that
+   * differs so that cursors and scroll position stay put.
+   */
+  private setText(text: string) {
+    const old = this.model.getValue();
+    if (old !== text) {
+      let start = 0;
+      const minLength = Math.min(old.length, text.length);
+      while (
+        start < minLength &&
+        old.charCodeAt(start) === text.charCodeAt(start)
+      ) {
+        start++;
+      }
+      let endOld = old.length;
+      let endNew = text.length;
+      while (
+        endOld > start &&
+        endNew > start &&
+        old.charCodeAt(endOld - 1) === text.charCodeAt(endNew - 1)
+      ) {
+        endOld--;
+        endNew--;
+      }
+      // Don't split a surrogate pair at either end of the changed range.
+      if (start > 0 && isLowSurrogate(old.charCodeAt(start))) start--;
+      if (endOld < old.length && isLowSurrogate(old.charCodeAt(endOld))) {
+        endOld++;
+        endNew++;
+      }
+      const from = this.model.getPositionAt(start);
+      const to = this.model.getPositionAt(endOld);
+      this.ignoreChanges = true;
+      this.model.pushEditOperations(
+        this.options.editor.getSelections(),
+        [
+          {
+            range: {
+              startLineNumber: from.lineNumber,
+              startColumn: from.column,
+              endLineNumber: to.lineNumber,
+              endColumn: to.column,
+            },
+            text: text.slice(start, endNew),
+            forceMoveMarkers: true,
+          },
+        ],
+        () => null,
+      );
+      this.ignoreChanges = false;
+    }
+    this.setLastValue(this.model.getValue());
+    this.updateCursors();
+  }
+
   private applyOperation(operation: OpSeq) {
     if (operation.is_noop()) return;
 
     this.ignoreChanges = true;
     const ops: (string | number)[] = JSON.parse(operation.to_string());
+    // Codepoint offsets equal UTF-16 offsets unless astral characters are
+    // involved, in which case fall back to the slow conversion.
+    const astral =
+      this.astral ||
+      ops.some((op) => typeof op === "string" && SURROGATE.test(op));
     let index = 0;
 
     for (const op of ops) {
       if (typeof op === "string") {
         // Insert
-        const pos = unicodePosition(this.model, index);
+        const pos = unicodePosition(this.model, index, astral);
         index += unicodeLength(op);
         this.model.pushEditOperations(
           this.options.editor.getSelections(),
@@ -289,8 +524,8 @@ class Rustpad {
       } else {
         // Delete
         const chars = -op;
-        var from = unicodePosition(this.model, index);
-        var to = unicodePosition(this.model, index + chars);
+        const from = unicodePosition(this.model, index, astral);
+        const to = unicodePosition(this.model, index + chars, astral);
         this.model.pushEditOperations(
           this.options.editor.getSelections(),
           [
@@ -310,7 +545,7 @@ class Rustpad {
       }
     }
 
-    this.lastValue = this.model.getValue();
+    this.setLastValue(this.model.getValue());
     this.ignoreChanges = false;
 
     this.transformCursors(operation);
@@ -336,7 +571,7 @@ class Rustpad {
         generateCssStyles(hue);
 
         for (const cursor of data.cursors) {
-          const position = unicodePosition(this.model, cursor);
+          const position = unicodePosition(this.model, cursor, this.astral);
           decorations.push({
             options: {
               className: `remote-cursor-${hue}`,
@@ -352,8 +587,16 @@ class Rustpad {
           });
         }
         for (const selection of data.selections) {
-          const position = unicodePosition(this.model, selection[0]);
-          const positionEnd = unicodePosition(this.model, selection[1]);
+          const position = unicodePosition(
+            this.model,
+            selection[0],
+            this.astral,
+          );
+          const positionEnd = unicodePosition(
+            this.model,
+            selection[1],
+            this.astral,
+          );
           decorations.push({
             options: {
               className: `remote-selection-${hue}`,
@@ -381,48 +624,64 @@ class Rustpad {
   }
 
   private onChange(event: editor.IModelContentChangedEvent) {
-    if (!this.ignoreChanges) {
-      const content = this.lastValue;
-      const contentLength = unicodeLength(content);
-      let offset = 0;
+    if (this.ignoreChanges) return;
 
-      let operation = OpSeq.new();
-      operation.retain(contentLength);
-      event.changes.sort((a, b) => b.rangeOffset - a.rangeOffset);
-      for (const change of event.changes) {
-        // The following dance is necessary to convert from UTF-16 indices (evil
-        // encoding-dependent JavaScript representation) to portable Unicode
-        // codepoint indices.
-        const { text, rangeOffset, rangeLength } = change;
-        const initialLength = unicodeLength(content.slice(0, rangeOffset));
-        const deletedLength = unicodeLength(
-          content.slice(rangeOffset, rangeOffset + rangeLength),
-        );
-        const restLength =
-          contentLength + offset - initialLength - deletedLength;
-        const changeOp = OpSeq.new();
-        changeOp.retain(initialLength);
-        changeOp.delete(deletedLength);
-        changeOp.insert(text);
-        changeOp.retain(restLength);
-        operation = operation.compose(changeOp)!;
-        offset += changeOp.target_len() - changeOp.base_len();
-      }
-      this.applyClient(operation);
-      this.lastValue = this.model.getValue();
+    const content = this.lastValue;
+    // Fast path: without astral characters, UTF-16 lengths are codepoint counts.
+    const length = this.astral ? unicodeLength : (s: string) => s.length;
+    const contentLength = length(content);
+    let offset = 0;
+
+    let operation = OpSeq.new();
+    operation.retain(contentLength);
+    event.changes.sort((a, b) => b.rangeOffset - a.rangeOffset);
+    for (const change of event.changes) {
+      // The following dance is necessary to convert from UTF-16 indices (evil
+      // encoding-dependent JavaScript representation) to portable Unicode
+      // codepoint indices.
+      const { text, rangeOffset, rangeLength } = change;
+      const initialLength = length(content.slice(0, rangeOffset));
+      const deletedLength = length(
+        content.slice(rangeOffset, rangeOffset + rangeLength),
+      );
+      const restLength = contentLength + offset - initialLength - deletedLength;
+      const changeOp = OpSeq.new();
+      changeOp.retain(initialLength);
+      changeOp.delete(deletedLength);
+      changeOp.insert(text);
+      changeOp.retain(restLength);
+      operation = operation.compose(changeOp)!;
+      offset += changeOp.target_len() - changeOp.base_len();
     }
+
+    const targetLength = operation.target_len();
+    if (
+      targetLength > this.maxDocChars &&
+      targetLength > operation.base_len()
+    ) {
+      // Too big for the server: undo it locally rather than sending an edit
+      // that would be rejected.
+      this.setText(content);
+      this.options.onNotice?.({ type: "too-large", max: this.maxDocChars });
+      return;
+    }
+
+    this.setLastValue(this.model.getValue());
+    this.applyClient(operation);
   }
 
   private onCursor(event: editor.ICursorPositionChangedEvent) {
     const cursors = [event.position, ...event.secondaryPositions];
-    this.cursorData.cursors = cursors.map((p) => unicodeOffset(this.model, p));
+    this.cursorData.cursors = cursors.map((p) =>
+      unicodeOffset(this.model, p, this.astral),
+    );
   }
 
   private onSelection(event: editor.ICursorSelectionChangedEvent) {
     const selections = [event.selection, ...event.secondarySelections];
     this.cursorData.selections = selections.map((s) => [
-      unicodeOffset(this.model, s.getStartPosition()),
-      unicodeOffset(this.model, s.getEndPosition()),
+      unicodeOffset(this.model, s.getStartPosition(), this.astral),
+      unicodeOffset(this.model, s.getEndPosition(), this.astral),
     ]);
   }
 }
@@ -437,8 +696,16 @@ type CursorData = {
   selections: [number, number][];
 };
 
+type RejectReason =
+  | "NotEmpty"
+  | { TooLarge: { max: number } }
+  | { Invalid: string };
+
 type ServerMsg = {
   Identity?: number;
+  Config?: { max_doc_chars: number };
+  Snapshot?: { revision: number; text: string };
+  Reject?: RejectReason;
   History?: {
     start: number;
     operations: UserOperation[];
@@ -454,6 +721,16 @@ type ServerMsg = {
   };
 };
 
+/** Composes two optional operations, the second applied after the first. */
+function composeOps(a?: OpSeq, b?: OpSeq): OpSeq | undefined {
+  if (a && b) return a.compose(b);
+  return a ?? b;
+}
+
+function isLowSurrogate(code: number): boolean {
+  return code >= 0xdc00 && code <= 0xdfff;
+}
+
 /** Returns the number of Unicode codepoints in a string. */
 function unicodeLength(str: string): number {
   let length = 0;
@@ -463,14 +740,23 @@ function unicodeLength(str: string): number {
 }
 
 /** Returns the number of Unicode codepoints before a position in the model. */
-function unicodeOffset(model: editor.ITextModel, pos: IPosition): number {
-  const value = model.getValue();
+function unicodeOffset(
+  model: editor.ITextModel,
+  pos: IPosition,
+  astral: boolean,
+): number {
   const offsetUTF16 = model.getOffsetAt(pos);
-  return unicodeLength(value.slice(0, offsetUTF16));
+  if (!astral) return offsetUTF16;
+  return unicodeLength(model.getValue().slice(0, offsetUTF16));
 }
 
 /** Returns the position after a certain number of Unicode codepoints. */
-function unicodePosition(model: editor.ITextModel, offset: number): IPosition {
+function unicodePosition(
+  model: editor.ITextModel,
+  offset: number,
+  astral: boolean,
+): IPosition {
+  if (!astral) return model.getPositionAt(offset);
   const value = model.getValue();
   let offsetUTF16 = 0;
   for (const c of value) {

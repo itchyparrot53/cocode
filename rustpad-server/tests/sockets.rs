@@ -20,8 +20,7 @@ async fn test_single_operation() -> Result<()> {
     expect_text(&filter, "foobar", "").await;
 
     let mut client = connect(&filter, "foobar").await?;
-    let msg = client.recv().await?;
-    assert_eq!(msg, json!({ "Identity": 0 }));
+    assert_eq!(client.recv_handshake().await?.0, 0);
 
     let mut operation = OperationSeq::default();
     operation.insert("hello");
@@ -59,8 +58,7 @@ async fn test_invalid_operation() -> Result<()> {
     expect_text(&filter, "foobar", "").await;
 
     let mut client = connect(&filter, "foobar").await?;
-    let msg = client.recv().await?;
-    assert_eq!(msg, json!({ "Identity": 0 }));
+    assert_eq!(client.recv_handshake().await?.0, 0);
 
     let mut operation = OperationSeq::default();
     operation.insert("hello");
@@ -73,7 +71,15 @@ async fn test_invalid_operation() -> Result<()> {
     info!("sending ClientMsg {}", msg);
     client.send(&msg).await;
 
-    client.recv_closed().await?;
+    // The edit is rejected and the client is resynchronized, not disconnected.
+    let msg = client.recv().await?;
+    assert!(msg["Reject"].get("Invalid").is_some(), "got {}", msg);
+    assert_eq!(client.recv_snapshot().await?, (0, String::new()));
+
+    let msg = json!({ "Edit": { "revision": 0, "operation": ["ok"] } });
+    client.send(&msg).await;
+    client.recv().await?;
+    expect_text(&filter, "foobar", "ok").await;
     Ok(())
 }
 
@@ -84,8 +90,7 @@ async fn test_concurrent_transform() -> Result<()> {
 
     // Connect the first client
     let mut client = connect(&filter, "foobar").await?;
-    let msg = client.recv().await?;
-    assert_eq!(msg, json!({ "Identity": 0 }));
+    assert_eq!(client.recv_handshake().await?.0, 0);
 
     // Insert the first operation
     let mut operation = OperationSeq::default();
@@ -141,10 +146,9 @@ async fn test_concurrent_transform() -> Result<()> {
     );
     expect_text(&filter, "foobar", "henlo").await;
 
-    // Connect the second client
+    // Connect the second client, which receives the current text
     let mut client2 = connect(&filter, "foobar").await?;
-    let msg = client2.recv().await?;
-    assert_eq!(msg, json!({ "Identity": 1 }));
+    assert_eq!(client2.recv_handshake().await?, (1, 2, "henlo".into()));
 
     // Insert a concurrent operation before seeing the existing history
     time::sleep(Duration::from_millis(50)).await;
@@ -158,21 +162,6 @@ async fn test_concurrent_transform() -> Result<()> {
     });
     info!("sending ClientMsg {}", msg);
     client2.send(&msg).await;
-
-    // Receive the existing history
-    let msg = client2.recv().await?;
-    assert_eq!(
-        msg,
-        json!({
-            "History": {
-                "start": 0,
-                "operations": [
-                    { "id": 0, "operation": ["hello"] },
-                    { "id": 0, "operation": [2, "n", -1, 2] }
-                ]
-            }
-        })
-    );
 
     // Expect to receive a transformed operation
     let transformed_op = json!({
@@ -202,8 +191,7 @@ async fn test_set_language() -> Result<()> {
     let filter = server(ServerConfig::default());
 
     let mut client = connect(&filter, "foobar").await?;
-    let msg = client.recv().await?;
-    assert_eq!(msg, json!({ "Identity": 0 }));
+    assert_eq!(client.recv_handshake().await?.0, 0);
 
     let msg = json!({ "SetLanguage": "javascript" });
     client.send(&msg).await;
@@ -212,8 +200,7 @@ async fn test_set_language() -> Result<()> {
     assert_eq!(msg, json!({ "Language": "javascript" }));
 
     let mut client2 = connect(&filter, "foobar").await?;
-    let msg = client2.recv().await?;
-    assert_eq!(msg, json!({ "Identity": 1 }));
+    assert_eq!(client2.recv_handshake().await?.0, 1);
     let msg = client2.recv().await?;
     assert_eq!(msg, json!({ "Language": "javascript" }));
 
