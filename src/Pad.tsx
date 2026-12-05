@@ -23,9 +23,10 @@ import LockScreen from "./LockScreen";
 import PadOverlay from "./PadOverlay";
 import PasswordMenu from "./PasswordMenu";
 import ReadCodeConfirm from "./ReadCodeConfirm";
-import Sidebar from "./Sidebar";
+import Sidebar, { MobileMenu, SidebarProps } from "./Sidebar";
 import { Avatar } from "./User";
 import CoCode, { AuthError, LockState, Notice, UserInfo } from "./cocode";
+import { LANGUAGE_NAMES, detectLanguage, fileNameFor } from "./languageInfo";
 import languages from "./languages.json";
 import "./monacoSetup";
 import { DARK_THEME, LIGHT_THEME, defineThemes } from "./monacoThemes";
@@ -77,6 +78,10 @@ function Pad({ id }: PadProps) {
   const [ready, setReady] = useState(false);
   const [empty, setEmpty] = useState(true);
   const [readCodeConfirmOpen, setReadCodeConfirmOpen] = useState(false);
+  const [following, setFollowing] = useState<number | null>(null);
+  const [storageNote, setStorageNote] = useState("Changes sync live.");
+  const languageRef = useRef(language);
+  languageRef.current = language;
 
   const documentUrl = `${window.location.origin}${window.location.pathname}#${id}`;
 
@@ -121,6 +126,7 @@ function Pad({ id }: PadProps) {
         onAuthenticated: () => setAuth(null),
         onLockChange: setLock,
         onReady: () => setReady(true),
+        onFollowStop: () => setFollowing(null),
       });
       const contentListener = editor.onDidChangeModelContent(() =>
         setEmpty(model.getValueLength() === 0),
@@ -194,6 +200,67 @@ function Pad({ id }: PadProps) {
     });
   }
 
+  function handleFollow(userId: number | null) {
+    setFollowing(userId);
+    client.current?.follow(userId);
+  }
+
+  function handleDownload() {
+    const text = editor?.getModel()?.getValue() ?? "";
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileNameFor(id, language);
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function showAutosaved() {
+    toast({
+      id: "autosaved",
+      title: "CoCode saves automatically",
+      description:
+        "Every change is synced as you type. Use Download to keep a copy.",
+      status: "info",
+      duration: 3000,
+      isClosable: true,
+    });
+  }
+
+  // Cmd/Ctrl+S outside the editor: explain autosave instead of the browser's
+  // save dialog.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        showAutosaved();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Sets the language when someone pastes recognisable code into plain text. */
+  function detectOnPaste(text: string) {
+    if (languageRef.current !== "plaintext" || text.split("\n").length < 3) {
+      return;
+    }
+    const detected = detectLanguage(text);
+    if (!detected || !languages.includes(detected)) return;
+    setLanguage(detected);
+    touch(id, detected);
+    client.current?.setLanguage(detected);
+    toast({
+      title: `Looks like ${LANGUAGE_NAMES[detected] ?? detected}`,
+      description:
+        "Syntax highlighting switched for everyone. Change it any time in the language menu.",
+      status: "info",
+      duration: 4000,
+      isClosable: true,
+    });
+  }
+
   function handleLoadSample(confirmed: boolean) {
     if (editor?.getModel()) {
       const model = editor.getModel()!;
@@ -218,6 +285,21 @@ function Pad({ id }: PadProps) {
   }
 
   const others = Object.entries(users);
+  const sidebarProps: SidebarProps = {
+    language,
+    currentUser: { name, hue },
+    users,
+    following,
+    storageNote,
+    onLanguageChange: handleLanguageChange,
+    onLoadSample: () => handleLoadSample(false),
+    onDownload: handleDownload,
+    onFollow: handleFollow,
+    onChangeName: (name) => {
+      if (name.length > 0) setName(name);
+    },
+    onChangeColor: () => setHue(generateHue()),
+  };
 
   return (
     <Flex direction="column" h="100dvh" overflow="hidden" bg="canvas">
@@ -278,6 +360,7 @@ function Pad({ id }: PadProps) {
           >
             Share
           </Button>
+          <MobileMenu {...sidebarProps} />
           <IconButton
             size="sm"
             variant="ghost"
@@ -294,15 +377,7 @@ function Pad({ id }: PadProps) {
       </Flex>
 
       <Flex flex="1 0" minH={0} px={{ base: 0, md: 3 }} pb={{ base: 0, md: 3 }}>
-        <Sidebar
-          language={language}
-          currentUser={{ name, hue }}
-          users={users}
-          onLanguageChange={handleLanguageChange}
-          onLoadSample={() => handleLoadSample(false)}
-          onChangeName={(name) => name.length > 0 && setName(name)}
-          onChangeColor={() => setHue(generateHue())}
-        />
+        <Sidebar {...sidebarProps} />
         <ReadCodeConfirm
           isOpen={readCodeConfirmOpen}
           onClose={() => setReadCodeConfirmOpen(false)}
@@ -322,7 +397,6 @@ function Pad({ id }: PadProps) {
           borderWidth={{ base: "1px 0 0", md: "1px" }}
           rounded={{ base: "none", md: "container" }}
           overflow="hidden"
-          pt={3}
           position="relative"
         >
           {!ready && !auth && (
@@ -367,10 +441,19 @@ function Pad({ id }: PadProps) {
               },
               overviewRulerBorder: false,
               hideCursorInOverviewRuler: true,
-              padding: { bottom: 24 },
+              // Room above the first line for collaborators' name labels.
+              padding: { top: 16, bottom: 24 },
             }}
-            onMount={(editor) => {
+            onMount={(editor, monaco) => {
               setEditor(editor);
+              editor.addCommand(
+                monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS,
+                showAutosaved,
+              );
+              editor.onDidPaste((event) => {
+                const model = editor.getModel();
+                if (model) detectOnPaste(model.getValueInRange(event.range));
+              });
               // A handle for manual and automated testing in development.
               if (import.meta.env.DEV) {
                 (window as unknown as { cocodeEditor: unknown }).cocodeEditor =
