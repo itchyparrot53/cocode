@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/brand/readme-hero.svg" width="100%" alt="CoCode: write code together, just share the link" />
+<img src="docs/brand/readme-hero.webp" width="100%" alt="CoCode: Coco standing on a code editor where two people are typing, above the headline Write code together. Just share the link." />
 
 ![Status](https://img.shields.io/badge/status-public%20beta-c6f36b?style=for-the-badge&labelColor=141417)
 ![CI](https://img.shields.io/github/actions/workflow/status/itchyparrot53/cocode/ci.yml?branch=main&style=for-the-badge&label=CI&color=c6f36b&labelColor=141417)

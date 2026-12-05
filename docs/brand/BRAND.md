@@ -8,15 +8,16 @@ the README, social images, and any art you commission or generate.
 All SVGs in this folder are generated from the app's own code by
 `npm run brand`, so they always match the product. Don't edit them by hand.
 
-| File                                            | Use                                                         |
-| ----------------------------------------------- | ----------------------------------------------------------- |
-| `logo-mark.svg`                                 | The mark alone: app icons, favicons, avatars                |
-| `logo-lockup-dark.svg`, `logo-lockup-light.svg` | Mark and wordmark together                                  |
-| `coco.svg`, `coco-reference.png`                | Coco, front on, for reference and image prompts             |
-| `coco-moods.svg`, `coco-moods-reference.png`    | Coco's four moods                                           |
-| `palette.svg`                                   | Colour swatches                                             |
-| `readme-hero.svg`                               | Interim README banner, until the generated hero replaces it |
-| [`HERO-PROMPT.md`](HERO-PROMPT.md)              | Prompt for generating the README hero image                 |
+| File                                            | Use                                                      |
+| ----------------------------------------------- | -------------------------------------------------------- |
+| `logo-mark.svg`                                 | The mark alone: app icons, favicons, avatars             |
+| `logo-lockup-dark.svg`, `logo-lockup-light.svg` | Mark and wordmark together                               |
+| `coco.svg`, `coco-reference.png`                | Coco, front on, for reference and image prompts          |
+| `coco-moods.svg`, `coco-moods-reference.png`    | Coco's four moods                                        |
+| `palette.svg`                                   | Colour swatches                                          |
+| `readme-hero.webp`                              | README hero and GitHub social preview                    |
+| `readme-hero.svg`                               | Generated fallback banner, built from the app's renderer |
+| [`HERO-PROMPT.md`](HERO-PROMPT.md)              | Prompt for generating the README hero image              |
 
 ---
 
