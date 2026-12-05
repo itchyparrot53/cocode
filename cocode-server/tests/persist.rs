@@ -3,12 +3,12 @@
 use std::time::Duration;
 
 use anyhow::Result;
-use common::*;
-use operational_transform::OperationSeq;
 use cocode_server::{
     database::{Database, PersistedDocument},
     server, ServerConfig,
 };
+use common::*;
+use operational_transform::OperationSeq;
 use serde_json::json;
 use tempfile::NamedTempFile;
 use tokio::time;

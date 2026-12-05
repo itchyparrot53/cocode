@@ -1,8 +1,8 @@
 //! Tests for synchronization of user presence.
 
 use anyhow::Result;
-use common::*;
 use cocode_server::{server, ServerConfig};
+use common::*;
 use serde_json::json;
 
 pub mod common;

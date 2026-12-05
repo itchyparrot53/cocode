@@ -700,7 +700,9 @@ impl Pad {
                     Ok(hash) => Some(hash),
                     Err(e) => {
                         log::error!("hashing password for {}: {}", store.id, e);
-                        return Reply::PasswordError("Couldn't set the password. Try again.".into());
+                        return Reply::PasswordError(
+                            "Couldn't set the password. Try again.".into(),
+                        );
                     }
                 }
             }
@@ -716,7 +718,11 @@ impl Pad {
         }
         let locked = hash.is_some();
         *self.password.write() = hash;
-        info!("pad {} {}", store.id, if locked { "locked" } else { "unlocked" });
+        info!(
+            "pad {} {}",
+            store.id,
+            if locked { "locked" } else { "unlocked" }
+        );
         self.update.send(ServerMsg::Locked(locked)).ok();
         if locked {
             let epoch = self.auth_epoch.fetch_add(1, Ordering::SeqCst) + 1;
@@ -775,7 +781,7 @@ impl Pad {
         }
         let new_text = operation.apply(&state.text).map_err(|e| invalid(&e))?;
         let mut state = RwLockUpgradableReadGuard::upgrade(state);
-        for (_, data) in state.cursors.iter_mut() {
+        for data in state.cursors.values_mut() {
             for cursor in data.cursors.iter_mut() {
                 *cursor = transform_index(&operation, *cursor);
             }

@@ -3,10 +3,10 @@
 pub mod common;
 
 use anyhow::Result;
+use cocode_server::{server, ServerConfig};
 use common::*;
 use log::info;
 use operational_transform::OperationSeq;
-use cocode_server::{server, ServerConfig};
 use serde_json::json;
 
 #[tokio::test]

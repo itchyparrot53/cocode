@@ -225,11 +225,17 @@ async fn test_failed_attempts_are_rate_limited() -> Result<()> {
     let mut mallory = connect_locked(&filter, "limit").await?;
     for _ in 0..3 {
         mallory.send(&auth("guess")).await;
-        assert_eq!(mallory.recv().await?, json!({ "AuthFailed": "WrongPassword" }));
+        assert_eq!(
+            mallory.recv().await?,
+            json!({ "AuthFailed": "WrongPassword" })
+        );
     }
     // Even the right password is refused until the window passes.
     mallory.send(&auth("hunter22")).await;
-    assert_eq!(mallory.recv().await?, json!({ "AuthFailed": "TooManyAttempts" }));
+    assert_eq!(
+        mallory.recv().await?,
+        json!({ "AuthFailed": "TooManyAttempts" })
+    );
     assert_eq!(get_text(&filter, "limit", Some("hunter22")).await.0, 429);
     Ok(())
 }

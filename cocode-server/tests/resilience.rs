@@ -3,12 +3,12 @@
 use std::time::Duration;
 
 use anyhow::Result;
-use common::*;
-use operational_transform::OperationSeq;
 use cocode_server::{
     database::{Database, PersistedDocument},
     server, server_with_handle, Limits, ServerConfig,
 };
+use common::*;
+use operational_transform::OperationSeq;
 use serde_json::json;
 use tempfile::NamedTempFile;
 use tokio::time;
@@ -45,9 +45,8 @@ async fn test_restore_only_into_empty_document() -> Result<()> {
     assert_eq!(bob.recv_handshake().await?, (1, 0, String::new()));
 
     // Both clients try to restore their copy after a server restart.
-    let restore = |text: &str| {
-        json!({ "Edit": { "revision": 0, "operation": [text], "restore": true } })
-    };
+    let restore =
+        |text: &str| json!({ "Edit": { "revision": 0, "operation": [text], "restore": true } });
     alice.send(&restore("alice's copy")).await;
     alice.recv().await?; // ack
     expect_text(&filter, "restore", "alice's copy").await;
@@ -257,5 +256,33 @@ async fn test_shutdown_flushes_documents() -> Result<()> {
     handle.shutdown().await;
     assert_eq!(database.load("flush").await?.text, "unsaved");
     client.recv_closed().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn test_health_and_headers() -> Result<()> {
+    pretty_env_logger::try_init().ok();
+    let database = Database::new(&temp_sqlite_uri()?).await?;
+    let filter = server(ServerConfig {
+        database: Some(database),
+        ..ServerConfig::default()
+    });
+
+    let resp = warp::test::request()
+        .path("/api/health")
+        .reply(&filter)
+        .await;
+    assert_eq!(resp.status(), 200);
+    let body: serde_json::Value = serde_json::from_slice(resp.body())?;
+    assert_eq!(body["status"], "ok");
+    assert_eq!(body["database"], "ok");
+
+    // Every response carries the hardening headers.
+    let headers = resp.headers();
+    assert!(headers["content-security-policy"]
+        .to_str()?
+        .contains("default-src 'self'"));
+    assert_eq!(headers["x-content-type-options"], "nosniff");
+    assert_eq!(headers["x-frame-options"], "SAMEORIGIN");
     Ok(())
 }

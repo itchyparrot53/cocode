@@ -1,8 +1,12 @@
 [package]
 name = "cocode-wasm"
 version = "0.1.0"
-authors = ["Eric Zhang <ekzhang1@gmail.com>"]
+authors = ["Eric Zhang", "itchyparrot53", "CoCode contributors"]
 edition = "2021"
+description = "Operational transformation for the CoCode browser client, compiled to WebAssembly."
+license = "MIT"
+repository = "https://github.com/itchyparrot53/cocode"
+publish = false
 
 [lib]
 crate-type = ["cdylib", "rlib"]

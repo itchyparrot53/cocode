@@ -1,0 +1,21 @@
+# Run a published CoCode image. Pin a version in production:
+#   COCODE_VERSION=v0.1.0 docker compose -f docker-compose.release.yml up -d
+services:
+  cocode:
+    image: ghcr.io/itchyparrot53/cocode:${COCODE_VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3030}:3030"
+    environment:
+      PORT: "3030"
+      SQLITE_URI: ${SQLITE_URI:-sqlite:///data/cocode.db}
+      EXPIRY_DAYS: ${EXPIRY_DAYS:-1}
+      RETENTION_DAYS: ${RETENTION_DAYS:-0}
+      MAX_DOC_CHARS: ${MAX_DOC_CHARS:-1048576}
+      MAX_DOCUMENTS: ${MAX_DOCUMENTS:-10000}
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - cocode-data:/data
+
+volumes:
+  cocode-data:

@@ -156,6 +156,7 @@ pub fn server_with_handle(config: ServerConfig) -> (BoxedFilter<(impl Reply,)>, 
     let filter = warp::path("api")
         .and(backend(state))
         .or(frontend())
+        .with(warp::reply::with::headers(security_headers()))
         .boxed();
     (filter, handle)
 }
@@ -172,7 +173,42 @@ fn valid_id(id: &str) -> bool {
 
 /// Construct routes for static files from React.
 fn frontend() -> BoxedFilter<(impl Reply,)> {
-    warp::fs::dir("dist").boxed()
+    // Built assets have content hashes in their names, so they never change.
+    let assets =
+        warp::path("assets")
+            .and(warp::fs::dir("dist/assets"))
+            .with(warp::reply::with::header(
+                "cache-control",
+                "public, max-age=31536000, immutable",
+            ));
+    // Everything else (index.html, favicon, previews) revalidates each load.
+    let pages = warp::fs::dir("dist").with(warp::reply::with::header("cache-control", "no-cache"));
+    assets.or(pages).boxed()
+}
+
+/// Headers that harden every response. The CSP allows only this origin, plus
+/// WebAssembly compilation and inline styles (used by the UI and editor).
+fn security_headers() -> warp::http::HeaderMap {
+    let mut headers = warp::http::HeaderMap::new();
+    let mut set = |name: &'static str, value: &'static str| {
+        headers.insert(name, warp::http::HeaderValue::from_static(value));
+    };
+    set(
+        "content-security-policy",
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; \
+         style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; \
+         font-src 'self' data:; connect-src 'self' ws: wss:; \
+         worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; \
+         form-action 'self'; object-src 'none'",
+    );
+    set("x-content-type-options", "nosniff");
+    set("x-frame-options", "SAMEORIGIN");
+    set("referrer-policy", "strict-origin-when-cross-origin");
+    set(
+        "permissions-policy",
+        "camera=(), microphone=(), geolocation=()",
+    );
+    headers
 }
 
 /// Construct backend routes, including WebSocket handlers.
@@ -195,10 +231,14 @@ fn backend(state: ServerState) -> BoxedFilter<(impl Reply,)> {
         .as_secs();
     let stats = warp::path!("stats")
         .and(warp::any().map(move || start_time))
-        .and(state_filter)
+        .and(state_filter.clone())
         .and_then(stats_handler);
 
-    socket.or(text).or(stats).boxed()
+    let health = warp::path!("health")
+        .and(state_filter)
+        .and_then(health_handler);
+
+    socket.or(text).or(stats).or(health).boxed()
 }
 
 /// Returns the pad for `id`, loading it from the database or creating it if
@@ -332,6 +372,33 @@ async fn text_handler(
     Ok(Box::new(pad.text()))
 }
 
+/// Handler for the `/api/health` endpoint, for load balancers and orchestrators.
+/// Returns 503 if the database stops answering.
+async fn health_handler(state: ServerState) -> Result<impl Reply, Rejection> {
+    let database = match &state.database {
+        None => "disabled",
+        Some(db) => match db.ping().await {
+            Ok(()) => "ok",
+            Err(e) => {
+                error!("health check: database unavailable: {}", e);
+                "unavailable"
+            }
+        },
+    };
+    let status = if database == "unavailable" {
+        StatusCode::SERVICE_UNAVAILABLE
+    } else {
+        StatusCode::OK
+    };
+    let body = serde_json::json!({
+        "status": if status == StatusCode::OK { "ok" } else { "degraded" },
+        "version": env!("CARGO_PKG_VERSION"),
+        "database": database,
+        "documents": state.documents.len(),
+    });
+    Ok(warp::reply::with_status(warp::reply::json(&body), status))
+}
+
 /// Handler for the `/api/stats` endpoint.
 async fn stats_handler(start_time: u64, state: ServerState) -> Result<impl Reply, Rejection> {
     let num_documents = state.documents.len();
@@ -391,9 +458,15 @@ async fn apply_retention(state: &ServerState, db: &Database, days: u32) {
         .duration_since(SystemTime::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
-    match db.delete_unchanged_since(now - i64::from(days) * 86_400).await {
+    match db
+        .delete_unchanged_since(now - i64::from(days) * 86_400)
+        .await
+    {
         Ok(0) => {}
-        Ok(n) => info!("retention: deleted {} documents unchanged for {} days", n, days),
+        Ok(n) => info!(
+            "retention: deleted {} documents unchanged for {} days",
+            n, days
+        ),
         Err(e) => error!("retention: could not delete old documents: {}", e),
     }
 }

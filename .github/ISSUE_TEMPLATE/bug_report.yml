@@ -1,0 +1,53 @@
+name: Bug report
+description: Something in CoCode isn't working as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. For security problems, please don't open an issue: follow [SECURITY.md](../blob/main/SECURITY.md) instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a new pad
+        2. Paste 500 lines of code
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: CoCode version
+      description: Shown at /api/health, or the image tag you run.
+      placeholder: "0.1.0"
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run CoCode?
+      options:
+        - Docker Compose
+        - Docker image
+        - From source
+        - Someone else's server
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: Chrome 140 on macOS
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or console errors
+      description:
+        Server logs (docker compose logs) or the browser console. Remove
+        anything private.
+      render: text
