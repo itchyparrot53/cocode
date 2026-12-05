@@ -1,9 +1,13 @@
 //! Backend SQLite database handlers for persisting documents.
 
 use std::str::FromStr;
+use std::time::Duration;
 
 use anyhow::{bail, Result};
-use sqlx::{sqlite::SqliteConnectOptions, ConnectOptions, SqlitePool};
+use sqlx::{
+    sqlite::{SqliteConnectOptions, SqliteJournalMode},
+    ConnectOptions, SqlitePool,
+};
 
 /// Represents a document persisted in database storage.
 #[derive(sqlx::FromRow, PartialEq, Eq, Clone, Debug)]
@@ -21,18 +25,21 @@ pub struct Database {
 }
 
 impl Database {
-    /// Construct a new database from Postgres connection URI.
+    /// Construct a new database from a SQLite connection URI.
     pub async fn new(uri: &str) -> Result<Self> {
+        // WAL mode lets reads proceed while a write is in progress, and the busy
+        // timeout makes concurrent writers wait instead of failing.
+        let options = SqliteConnectOptions::from_str(uri)?
+            .create_if_missing(true)
+            .journal_mode(SqliteJournalMode::Wal)
+            .busy_timeout(Duration::from_secs(5));
         {
             // Create database file if missing, and run migrations.
-            let mut conn = SqliteConnectOptions::from_str(uri)?
-                .create_if_missing(true)
-                .connect()
-                .await?;
+            let mut conn = options.clone().connect().await?;
             sqlx::migrate!().run(&mut conn).await?;
         }
         Ok(Database {
-            pool: SqlitePool::connect(uri).await?,
+            pool: SqlitePool::connect_with(options).await?,
         })
     }
 

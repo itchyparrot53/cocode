@@ -66,13 +66,13 @@ async fn test_persist() -> Result<()> {
     let filter = server(ServerConfig {
         expiry_days: 2,
         database: Some(Database::new(&temp_sqlite_uri()?).await?),
+        ..ServerConfig::default()
     });
 
     expect_text(&filter, "persist", "").await;
 
     let mut client = connect(&filter, "persist").await?;
-    let msg = client.recv().await?;
-    assert_eq!(msg, json!({ "Identity": 0 }));
+    assert_eq!(client.recv_handshake().await?.0, 0);
 
     let mut operation = OperationSeq::default();
     operation.insert("hello");

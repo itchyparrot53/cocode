@@ -22,8 +22,7 @@ async fn test_cleanup() -> Result<()> {
     expect_text(&filter, "old", "").await;
 
     let mut client = connect(&filter, "old").await?;
-    let msg = client.recv().await?;
-    assert_eq!(msg, json!({ "Identity": 0 }));
+    assert_eq!(client.recv_handshake().await?.0, 0);
 
     let mut operation = OperationSeq::default();
     operation.insert("hello");
@@ -39,6 +38,10 @@ async fn test_cleanup() -> Result<()> {
     msg.get("History")
         .expect("should receive history operation");
     expect_text(&filter, "old", "hello").await;
+
+    // Disconnect, and give the server a moment to notice.
+    drop(client);
+    time::sleep(Duration::from_millis(50)).await;
 
     let hour = Duration::from_secs(3600);
     time::pause();

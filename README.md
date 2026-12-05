@@ -75,7 +75,8 @@ wasm-pack test --chrome --headless rustpad-wasm
 ## Configuration
 
 Although the default behavior of Rustpad is to store documents solely in memory
-and collect garbage after 24 hours of inactivity, this can be configured by
+and collect garbage after 24 hours of inactivity (counted from when the last
+user leaves), this can be configured by
 setting the appropriate variables. The application server looks for the
 following environment variables on startup:
 
@@ -87,6 +88,10 @@ following environment variables on startup:
   be retained between server restarts and after their in-memory data structures
   expire. (When deploying a Docker container, this should point to the path of a
   mounted volume.)
+- `MAX_DOC_CHARS`: Maximum document length in characters (default 1048576).
+  Larger pastes are undone in the editor with a message instead of being sent.
+- `MAX_DOCUMENTS`: Maximum number of documents held in memory at once (default
+  10000). New documents are refused beyond this; existing ones still open.
 - `PORT`: Which local port to listen for HTTP connections on (defaults to 3030).
 - `RUST_LOG`: Directives that control application logging, see the
   [env_logger](https://docs.rs/env_logger/#enabling-logging) docs for more

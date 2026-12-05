@@ -1,20 +1,48 @@
-use rustpad_server::{server, database::Database, ServerConfig};
+use log::info;
+use rustpad_server::{database::Database, server_with_handle, Limits, ServerConfig};
+
+/// Reads an environment variable, falling back to a default when unset.
+fn env_or<T: std::str::FromStr>(name: &str, default: T) -> T {
+    match std::env::var(name) {
+        Ok(value) => value
+            .parse()
+            .unwrap_or_else(|_| panic!("Unable to parse {}", name)),
+        Err(_) => default,
+    }
+}
+
+/// Resolves when the process receives Ctrl-C or SIGTERM (e.g. `docker stop`).
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        tokio::signal::ctrl_c()
+            .await
+            .expect("failed to install Ctrl-C handler");
+    };
+    #[cfg(unix)]
+    let terminate = async {
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("failed to install SIGTERM handler")
+            .recv()
+            .await;
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! {
+        _ = ctrl_c => {}
+        _ = terminate => {}
+    }
+}
 
 #[tokio::main]
 async fn main() {
     dotenv::dotenv().ok();
     pretty_env_logger::init();
 
-    let port = std::env::var("PORT")
-        .unwrap_or_else(|_| String::from("3030"))
-        .parse()
-        .expect("Unable to parse PORT");
+    let port: u16 = env_or("PORT", 3030);
+    let defaults = Limits::default();
 
     let config = ServerConfig {
-        expiry_days: std::env::var("EXPIRY_DAYS")
-            .unwrap_or_else(|_| String::from("1"))
-            .parse()
-            .expect("Unable to parse EXPIRY_DAYS"),
+        expiry_days: env_or("EXPIRY_DAYS", 1),
         database: match std::env::var("SQLITE_URI") {
             Ok(uri) => Some(
                 Database::new(&uri)
@@ -23,7 +51,19 @@ async fn main() {
             ),
             Err(_) => None,
         },
+        limits: Limits {
+            max_doc_chars: env_or("MAX_DOC_CHARS", defaults.max_doc_chars),
+            ..defaults
+        },
+        max_documents: env_or("MAX_DOCUMENTS", ServerConfig::default().max_documents),
     };
 
-    warp::serve(server(config)).run(([0, 0, 0, 0], port)).await;
+    let (filter, handle) = server_with_handle(config);
+    info!("listening on port {}", port);
+    tokio::select! {
+        _ = warp::serve(filter).run(([0, 0, 0, 0], port)) => {}
+        _ = shutdown_signal() => {
+            handle.shutdown().await;
+        }
+    }
 }
