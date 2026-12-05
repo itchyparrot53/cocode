@@ -1,14 +1,18 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-import topLevelAwait from "vite-plugin-top-level-await";
 import wasm from "vite-plugin-wasm";
 
 export default defineConfig({
   base: "",
   build: {
+    // ES2022 has native top-level await, which the WebAssembly import needs.
+    target: "es2022",
     chunkSizeWarningLimit: 1000,
   },
-  plugins: [wasm(), topLevelAwait(), react()],
+  worker: {
+    format: "es",
+  },
+  plugins: [wasm(), react()],
   server: {
     proxy: {
       "/api": {
