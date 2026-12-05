@@ -47,6 +47,10 @@ pub struct Limits {
     pub auth_failure_delay: Duration,
     /// Failed password attempts allowed per pad per minute, across everyone.
     pub max_auth_failures_per_minute: u32,
+    /// Days an idle pad stays in memory after everyone leaves.
+    pub expiry_days: u32,
+    /// Days a saved pad is kept without edits; 0 keeps it forever.
+    pub retention_days: u32,
 }
 
 impl Default for Limits {
@@ -57,6 +61,8 @@ impl Default for Limits {
             max_history_bytes: 16 << 20,
             auth_failure_delay: Duration::from_secs(1),
             max_auth_failures_per_minute: 20,
+            expiry_days: 1,
+            retention_days: 0,
         }
     }
 }
@@ -198,8 +204,14 @@ enum RejectReason {
 enum ServerMsg {
     /// Informs the client of their unique socket ID.
     Identity(u64),
-    /// Informs the client of the server's limits and features.
-    Config { max_doc_chars: usize, passwords: bool },
+    /// Informs the client of the server's limits and features: whether pads
+    /// are saved to disk, and for how many days (0 = indefinitely when saved).
+    Config {
+        max_doc_chars: usize,
+        passwords: bool,
+        persistent: bool,
+        keep_days: u32,
+    },
     /// The pad is locked: the client must send `Auth` before anything else.
     AuthRequired,
     /// A password attempt failed. The client may try again.
@@ -401,9 +413,16 @@ impl Pad {
 
     async fn handle_connection(&self, id: u64, mut socket: WebSocket) -> Result<()> {
         socket.send(ServerMsg::Identity(id).into()).await?;
+        let persistent = self.store.is_some();
         let config = ServerMsg::Config {
             max_doc_chars: self.limits.max_doc_chars,
-            passwords: self.store.is_some(),
+            passwords: persistent,
+            persistent,
+            keep_days: if persistent {
+                self.limits.retention_days
+            } else {
+                self.limits.expiry_days
+            },
         };
         socket.send(config.into()).await?;
 

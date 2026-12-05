@@ -105,6 +105,9 @@ following environment variables on startup:
   Larger pastes are undone in the editor with a message instead of being sent.
 - `MAX_DOCUMENTS`: Maximum number of documents held in memory at once (default
   10000). New documents are refused beyond this; existing ones still open.
+- `RETENTION_DAYS`: With `SQLITE_URI` set, delete saved pads that haven't been
+  edited for this many days (default 0, which keeps them forever). Pads open
+  in the server are never deleted.
 - Password protection: anyone in a pad can lock it with a password from the
   top bar. Passwords are stored as salted argon2 hashes and need `SQLITE_URI`
   to be set (otherwise the option explains it is unavailable). Locked pads'

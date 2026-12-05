@@ -104,3 +104,33 @@ async fn test_persist() -> Result<()> {
 
     Ok(())
 }
+
+#[tokio::test]
+async fn test_retention() -> Result<()> {
+    pretty_env_logger::try_init().ok();
+    let database = Database::new(&temp_sqlite_uri()?).await?;
+    let doc = PersistedDocument {
+        text: "keep me".into(),
+        language: None,
+    };
+    database.store("old", &doc).await?;
+    database.store("open", &doc).await?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::SystemTime::UNIX_EPOCH)?
+        .as_secs() as i64;
+
+    // Nothing is older than a cutoff in the past.
+    assert_eq!(database.delete_unchanged_since(now - 60).await?, 0);
+
+    // A cutoff in the future catches everything unchanged since then.
+    assert_eq!(database.delete_unchanged_since(now + 60).await?, 2);
+    assert!(database.load("old").await.is_err());
+    assert!(database.load("open").await.is_err());
+
+    // Touching refreshes the timestamp.
+    database.store("open", &doc).await?;
+    database.touch(&["open".to_string()]).await?;
+    assert_eq!(database.delete_unchanged_since(now - 60).await?, 0);
+    assert_eq!(database.load("open").await?.text, "keep me");
+    Ok(())
+}

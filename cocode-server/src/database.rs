@@ -57,12 +57,13 @@ impl Database {
         let result = sqlx::query(
             r#"
 INSERT INTO
-    document (id, text, language)
+    document (id, text, language, updated_at)
 VALUES
-    ($1, $2, $3)
+    ($1, $2, $3, CAST(strftime('%s', 'now') AS INTEGER))
 ON CONFLICT(id) DO UPDATE SET
     text = excluded.text,
-    language = excluded.language"#,
+    language = excluded.language,
+    updated_at = excluded.updated_at"#,
         )
         .bind(document_id)
         .bind(&document.text)
@@ -100,11 +101,12 @@ ON CONFLICT(id) DO UPDATE SET
         sqlx::query(
             r#"
 INSERT INTO
-    document (id, text, language, password_hash)
+    document (id, text, language, password_hash, updated_at)
 VALUES
-    ($1, $2, $3, $4)
+    ($1, $2, $3, $4, CAST(strftime('%s', 'now') AS INTEGER))
 ON CONFLICT(id) DO UPDATE SET
-    password_hash = excluded.password_hash"#,
+    password_hash = excluded.password_hash,
+    updated_at = excluded.updated_at"#,
         )
         .bind(document_id)
         .bind(&document.text)
@@ -113,6 +115,29 @@ ON CONFLICT(id) DO UPDATE SET
         .execute(&self.pool)
         .await?;
         Ok(())
+    }
+
+    /// Marks documents as recently used, so retention never deletes them.
+    pub async fn touch(&self, document_ids: &[String]) -> Result<()> {
+        for id in document_ids {
+            sqlx::query(
+                r#"UPDATE document SET updated_at = CAST(strftime('%s', 'now') AS INTEGER) WHERE id = $1"#,
+            )
+            .bind(id)
+            .execute(&self.pool)
+            .await?;
+        }
+        Ok(())
+    }
+
+    /// Deletes documents last changed before `cutoff` (Unix seconds),
+    /// returning how many were deleted.
+    pub async fn delete_unchanged_since(&self, cutoff: i64) -> Result<u64> {
+        let result = sqlx::query(r#"DELETE FROM document WHERE updated_at < $1"#)
+            .bind(cutoff)
+            .execute(&self.pool)
+            .await?;
+        Ok(result.rows_affected())
     }
 
     /// Count the number of documents in the database.
