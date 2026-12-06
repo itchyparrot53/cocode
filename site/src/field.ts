@@ -78,7 +78,7 @@ function mount(canvas: HTMLCanvasElement) {
   let cellW = FONT_SIZE * 0.6;
   const cellH = FONT_SIZE * LINE;
   let rects: Rect[] = [];
-  let coco = { x: 0, y: 0, r: 0 };
+  let coco = { x: 0, y: 0, r: 0, rx: 1, ry: 1 };
   // Glyphs the collaborators have typed: cell index -> what and when.
   const typed = new Map<number, { ch: string; hue: number; born: number }>();
 
@@ -120,24 +120,33 @@ function mount(canvas: HTMLCanvasElement) {
       const r = c.getBoundingClientRect();
       coco = {
         x: r.left - box.left + r.width / 2,
-        y: r.top - box.top + r.height * 0.45,
+        y: r.top - box.top + r.height * 0.5,
         r: Math.max(r.width, r.height) / 2,
+        // A soft oval around his body and antenna, not a box.
+        rx: r.width * 0.42,
+        ry: r.height * 0.55,
       };
-      rects.push({
-        x0: r.left - box.left + r.width * 0.12,
-        y0: r.top - box.top,
-        x1: r.right - box.left - r.width * 0.12,
-        y1: r.bottom - box.top,
-        dim: 0.05,
-      });
     }
   };
 
+  const smooth = (t: number) => {
+    const c = Math.min(1, Math.max(0, t));
+    return c * c * (3 - 2 * c);
+  };
+  const FEATHER = 36;
+
   const dimAt = (x: number, y: number) => {
     let d = 1;
+    // Behind copy: dimmed, with edges that fade rather than stop.
     for (const r of rects) {
-      if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) d = Math.min(d, r.dim);
+      const ox = Math.max(r.x0 - x, 0, x - r.x1);
+      const oy = Math.max(r.y0 - y, 0, y - r.y1);
+      const out = smooth(Math.hypot(ox, oy) / FEATHER);
+      d = Math.min(d, r.dim + (1 - r.dim) * out);
     }
+    // Behind Coco: a soft oval that clears gradually towards his outline.
+    const q = Math.hypot((x - coco.x) / coco.rx, (y - coco.y) / coco.ry);
+    d = Math.min(d, 0.04 + 0.96 * smooth((q - 0.7) / 0.55));
     // Fade towards the edges of the hero.
     const ex = Math.min(x, width - x) / 120;
     const ey = Math.min(y, height - y) / 90;
@@ -186,7 +195,8 @@ function mount(canvas: HTMLCanvasElement) {
       for (let k = -1; k <= text.length + 1 && clear; k++) {
         const x = (col + k) * cellW;
         const y = row * cellH + cellH / 2;
-        if (dimAt(x, y) < 0.6) clear = false;
+        // The line, and the row above it where the name tag sits.
+        if (dimAt(x, y) < 0.6 || dimAt(x, y - cellH) < 0.6) clear = false;
         // Give Coco room: no typing right beside him.
         if (Math.hypot(x - coco.x, (y - coco.y) * 1.2) < coco.r * 1.35)
           clear = false;
