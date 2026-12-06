@@ -6,14 +6,16 @@
 ![CI](https://img.shields.io/github/actions/workflow/status/itchyparrot53/cocode/ci.yml?branch=main&style=for-the-badge&label=CI&color=c6f36b&labelColor=141417)
 ![Stars](https://img.shields.io/github/stars/itchyparrot53/cocode?style=for-the-badge&color=c6f36b&labelColor=141417)
 ![Issues](https://img.shields.io/github/issues/itchyparrot53/cocode?style=for-the-badge&color=c6f36b&labelColor=141417)
-![Docker](https://img.shields.io/badge/Docker-ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![Rust](https://img.shields.io/badge/Rust-server-B7410E?style=for-the-badge&logo=rust&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-ready-c6f36b?style=for-the-badge&labelColor=141417&logo=docker&logoColor=e6e6e6)
+![Rust](https://img.shields.io/badge/Rust-server-c6f36b?style=for-the-badge&labelColor=141417&logo=rust&logoColor=e6e6e6)
 ![Licence](https://img.shields.io/badge/Licence-MIT-c6f36b?style=for-the-badge&labelColor=141417)
 
 </div>
 
-> [!IMPORTANT] 0.1.0 is a public beta. Pin a release tag for production, and
-> turn on `SQLITE_URI` if you want pads to survive restarts.
+> [!IMPORTANT]
+>
+> 0.1.0 is a public beta. Pin a release tag for production, and turn on
+> `SQLITE_URI` if you want pads to survive restarts.
 
 <a name="what-is-cocode"></a>
 
@@ -32,9 +34,9 @@ built it with **Opus 5.5** in Claude Code.
 
 <div align="center">
   <a href="docs/video/cocode-explainer.mp4">
-    <img src="docs/video/cocode-preview.gif" width="100%" alt="Coco assembling from code glyphs around two cursors, then the headline Write code together. Click to watch the full video." />
+    <img src="docs/video/cocode-tour.gif" width="100%" alt="The 34-second CoCode tour: Coco assembles from code glyphs around two cursors, two people type together, and the pad opens on Write code together. Just share the link. Click to watch with sound." />
   </a>
-  <p><a href="docs/video/cocode-explainer.mp4">Watch the 34-second tour</a></p>
+  <p><a href="docs/video/cocode-explainer.mp4">Watch the 34-second tour with sound</a> (MP4, 8.8 MB)</p>
 </div>
 
 <a name="why-cocode"></a>
