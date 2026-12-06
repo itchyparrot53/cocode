@@ -5,19 +5,17 @@ A checklist for cutting a release. Versions follow
 
 ## Before the first release
 
-- [ ] Push the repository to GitHub and check that the **CI** workflow passes on
+- [x] Push the repository to GitHub and check that the **CI** workflow passes on
       `main`.
 - [ ] In **Settings → General**, turn on **Discussions**, and upload
       `docs/brand/readme-hero.webp` as the **Social preview**.
-- [ ] In **Settings → Code security**, turn on **Private vulnerability
+- [x] In **Settings → Code security**, turn on **Private vulnerability
       reporting** and **Dependabot alerts**.
-- [ ] In **Settings → Actions → General**, allow GitHub Actions to read and
-      write packages.
-- [ ] After the first image is published, set the `cocode` package's visibility
-      to **Public** in your GitHub profile's **Packages** tab.
-- [ ] Add a description ("Write code together. Self-hosted, real-time, no
-      accounts.") and topics such as `collaborative-editing`, `code-editor`,
-      `self-hosted`, `rust`, `webassembly`, `monaco-editor`.
+- [x] Nothing to do for packages: `.github/workflows/release.yml` declares
+      `packages: write` itself, so the repository default stays at **read**.
+- [x] The `cocode` package is public; revisit it in **Packages** only if that
+      ever needs changing.
+- [x] Description and topics are set.
 
 ## Every release
 

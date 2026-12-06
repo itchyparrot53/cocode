@@ -116,6 +116,32 @@ pads connect. See the [brand kit](docs/brand/BRAND.md).
 You need Docker Engine 24+ with Compose. Rust, wasm-pack and Node 24+ are only
 needed for development.
 
+### Run the published image
+
+One command, no checkout, with pads saved to a Docker volume:
+
+```bash
+docker run -d --name cocode --restart unless-stopped \
+  -p 3030:3030 \
+  -v cocode-data:/data \
+  -e SQLITE_URI=sqlite:///data/cocode.db \
+  ghcr.io/itchyparrot53/cocode:edge
+```
+
+Open http://localhost:3030 and click **New pad**. The `cocode-data` volume keeps
+the SQLite database across restarts and upgrades: `docker rm -f cocode`, then
+run the command again with a newer tag.
+
+`edge` follows `main`, `latest` follows the newest release, and a pinned version
+such as `:v0.1.0` is what you want in production — a release publishes `v0.1.0`,
+`0.1.0`, `0.1` and `latest`. To use Compose instead:
+
+```bash
+COCODE_VERSION=v0.1.0 docker compose -f docker-compose.release.yml up -d
+```
+
+### Build from source
+
 ```bash
 git clone https://github.com/itchyparrot53/cocode.git
 cd cocode
@@ -123,17 +149,8 @@ cp .env.example .env   # optional
 docker compose up -d --build
 ```
 
-Open http://localhost:3030 and click **New pad**. Pads are saved to the
-`cocode-data` volume.
-
-For production, put CoCode behind HTTPS. See the
-[deployment guide](docs/DEPLOYMENT.md).
-
-To use the published image:
-
-```bash
-COCODE_VERSION=v0.1.0 docker compose -f docker-compose.release.yml up -d
-```
+Pads are saved to the `cocode-data` volume. For production, put CoCode behind
+HTTPS and see the [deployment guide](docs/DEPLOYMENT.md).
 
 ---
 
