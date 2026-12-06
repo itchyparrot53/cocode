@@ -19,7 +19,7 @@ Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 ## Set up
 
 You need [Rust](https://rustup.rs) (stable),
-[wasm-pack](https://rustwasm.github.io/wasm-pack/installer/) and
+[wasm-pack](https://github.com/rustwasm/wasm-pack) and
 [Node.js](https://nodejs.org) 24 or newer.
 
 ```bash
