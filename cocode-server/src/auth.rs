@@ -2,10 +2,7 @@
 
 use std::time::Duration;
 
-use argon2::{
-    password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
-    Argon2,
-};
+use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
 use parking_lot::Mutex;
 use tokio::sync::Semaphore;
 use tokio::time::Instant;
@@ -22,9 +19,8 @@ static HASH_PERMITS: Semaphore = Semaphore::const_new(4);
 pub async fn hash_password(password: String) -> anyhow::Result<String> {
     let _permit = HASH_PERMITS.acquire().await?;
     tokio::task::spawn_blocking(move || {
-        let salt = SaltString::generate(&mut rand::rngs::OsRng);
         Argon2::default()
-            .hash_password(password.as_bytes(), &salt)
+            .hash_password(password.as_bytes())
             .map(|hash| hash.to_string())
             .map_err(|e| anyhow::anyhow!("failed to hash password: {}", e))
     })
