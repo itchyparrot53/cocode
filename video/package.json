@@ -35,5 +35,8 @@
   },
   "allowScripts": {
     "esbuild": false
+  },
+  "overrides": {
+    "ws": "^8.23.0"
   }
 }
