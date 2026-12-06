@@ -7,6 +7,13 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    # Only rebuild when something that ends up in the image changes. Path
+    # filters are not evaluated for tag pushes, so a release always builds.
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "video/**"
+      - ".github/**"
 
 permissions:
   contents: read
