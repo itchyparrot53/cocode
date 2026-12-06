@@ -123,7 +123,7 @@ function SidebarContent(props: SidebarProps & { idPrefix: string }) {
           Anyone with the link can edit this pad. {props.storageNote}
         </Text>
         <Link
-          href="https://github.com/ekzhang/rustpad"
+          href="https://itchyparrot53.github.io/cocode/"
           isExternal
           display="inline-flex"
           alignItems="center"
@@ -132,7 +132,7 @@ function SidebarContent(props: SidebarProps & { idPrefix: string }) {
           fontSize="xs"
           fontWeight={500}
         >
-          Based on Rustpad <Icon as={PiArrowUpRightBold} boxSize={3} />
+          About CoCode <Icon as={PiArrowUpRightBold} boxSize={3} />
         </Link>
       </Box>
     </Flex>

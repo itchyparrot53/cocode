@@ -1,7 +1,7 @@
 [package]
 name = "cocode-server"
 version = "0.1.0"
-authors = ["Eric Zhang", "itchyparrot53", "CoCode contributors"]
+authors = ["itchyparrot53", "CoCode contributors"]
 edition = "2021"
 description = "Server for CoCode, a self-hosted collaborative code editor."
 license = "MIT"

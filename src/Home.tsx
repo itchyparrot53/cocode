@@ -26,7 +26,7 @@ import {
 
 import Mascot from "./mascot/Mascot";
 import { timeAgo, useRecentPads } from "./recentPads";
-import { generateId, parsePadInput } from "./useHash";
+import { generateFreeId, parsePadInput } from "./useHash";
 
 function openPad(id: string) {
   window.location.hash = id;
@@ -38,6 +38,7 @@ function Home() {
   const { pads, forget } = useRecentPads();
   const [joinValue, setJoinValue] = useState("");
   const [joinError, setJoinError] = useState(false);
+  const [creating, setCreating] = useState(false);
   const errorColor = useColorModeValue("red.600", "red.300");
   const mascotSize = useBreakpointValue({ base: 8, md: 10, lg: 12 }) ?? 10;
 
@@ -150,7 +151,11 @@ function Home() {
                 h="52px"
                 px={7}
                 rightIcon={<Icon as={PiArrowRightBold} />}
-                onClick={() => openPad(generateId())}
+                isLoading={creating}
+                onClick={async () => {
+                  setCreating(true);
+                  openPad(await generateFreeId());
+                }}
               >
                 New pad
               </Button>
@@ -319,18 +324,17 @@ function Home() {
         mt={{ base: 16, md: 24 }}
       >
         <Text fontSize="sm" color="muted">
-          Open source, built on{" "}
+          Open source under the MIT licence.{" "}
           <Link
-            href="https://github.com/ekzhang/rustpad"
+            href="https://github.com/itchyparrot53/cocode"
             isExternal
             fontWeight={500}
             color="fg"
             textDecoration="underline"
             textUnderlineOffset="3px"
           >
-            Rustpad
-          </Link>{" "}
-          by Eric Zhang.
+            View the code
+          </Link>
         </Text>
       </Box>
     </Box>

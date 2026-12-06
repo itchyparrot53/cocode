@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { detectLanguage, fileNameFor } from "./languageInfo";
 import { RESTING_POSE, cocoText, renderCoco } from "./mascot/coco";
-import { parsePadInput } from "./useHash";
+import { generateId, parsePadInput } from "./useHash";
 
 describe("language detection", () => {
   it.each([
@@ -24,6 +24,23 @@ describe("language detection", () => {
   it("names downloads by language", () => {
     expect(fileNameFor("k3Fp9a", "rust")).toBe("k3Fp9a.rs");
     expect(fileNameFor("k3Fp9a", "unknown")).toBe("k3Fp9a.txt");
+  });
+});
+
+describe("pad IDs", () => {
+  it("start with the date and weekday, then two tech terms", () => {
+    const id = generateId(new Date(2026, 11, 6));
+    expect(id).toMatch(/^20261206sun-[a-z]+-[a-z]+$/);
+  });
+
+  it("pad the month and day", () => {
+    expect(generateId(new Date(2027, 0, 5))).toMatch(/^20270105tue-/);
+  });
+
+  it("are valid pad codes", () => {
+    const id = generateId();
+    expect(parsePadInput(id)).toBe(id);
+    expect(parsePadInput(`https://cocode.example/#${id}`)).toBe(id);
   });
 });
 

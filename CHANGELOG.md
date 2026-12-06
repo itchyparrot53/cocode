@@ -6,8 +6,7 @@ All notable changes to CoCode are listed here. The format follows
 
 ## [0.1.0] - Unreleased
 
-The first CoCode release, built on [Rustpad](https://github.com/ekzhang/rustpad)
-by Eric Zhang.
+The first CoCode release.
 
 ### Added
 

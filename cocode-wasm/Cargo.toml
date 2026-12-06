@@ -1,7 +1,7 @@
 [package]
 name = "cocode-wasm"
 version = "0.1.0"
-authors = ["Eric Zhang", "itchyparrot53", "CoCode contributors"]
+authors = ["itchyparrot53", "CoCode contributors"]
 edition = "2021"
 description = "Operational transformation for the CoCode browser client, compiled to WebAssembly."
 license = "MIT"
