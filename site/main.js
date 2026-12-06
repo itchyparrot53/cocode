@@ -110,13 +110,24 @@
     wireTabs(productTabs, (tab) => {
       const name = tab.dataset.shot;
       const [alt, caption] = shots[name];
+      // fx-11: the live pad stands in for the Editor screenshot once ready.
+      const live = $("[data-pad-live][data-ready]");
       const swap = () => {
         shotImg.src = `./assets/shots/${name}.webp`;
         shotImg.alt = alt;
         shotCaption.textContent = caption;
         shotImg.classList.remove("swapping");
+        if (live) {
+          live.hidden = name !== "editor-dark";
+          shotImg.hidden = !live.hidden;
+        }
       };
       if (reduceMotion.matches) return swap();
+      // fx-14: crossfade with View Transitions where the browser has them.
+      if (document.startViewTransition) {
+        document.startViewTransition(swap);
+        return;
+      }
       shotImg.classList.add("swapping");
       setTimeout(swap, 180);
     });
@@ -144,7 +155,10 @@
     const label = $(".copy-label", button);
     let copied = false;
     try {
-      await navigator.clipboard.writeText(source.textContent.trim());
+      // fx-19: the typed-out command keeps its full text in data-full.
+      await navigator.clipboard.writeText(
+        (source.dataset.full || source.textContent).trim(),
+      );
       copied = true;
     } catch {
       const range = document.createRange();
@@ -282,10 +296,17 @@
     let text = START;
     let cursors = [];
     let typed = [];
+    // fx-12: a visitor who clicks the demo joins as a third person.
+    let visitor = null;
+    let lastKey = 0;
     const reset = () => {
       text = START;
       cursors = people.map((p) => ({ ...p, offset: lineEnd(START, p.line) }));
       typed = people.map(() => 0);
+      if (visitor) {
+        visitor.offset = text.length;
+        cursors.push(visitor);
+      }
     };
     const finish = () => {
       // The final state, for reduced motion.
@@ -294,7 +315,9 @@
         const at = lineEnd(text, c.line);
         text = text.slice(0, at) + c.text + text.slice(at);
       }
-      cursors.forEach((c) => (c.offset = lineEnd(text, c.line)));
+      cursors.forEach((c) => {
+        if (c !== visitor) c.offset = lineEnd(text, c.line);
+      });
       render(text, cursors);
     };
 
@@ -311,6 +334,12 @@
         const busy = cursors.filter((c, i) => typed[i] < c.text.length);
         if (busy.length === 0) {
           timer = setTimeout(() => {
+            // fx-12: don't wipe the file while the visitor is typing.
+            if (performance.now() - lastKey < 12000) {
+              timer = 0;
+              step();
+              return;
+            }
             reset();
             render(text, cursors);
             timer = setTimeout(step, 900);
@@ -338,6 +367,76 @@
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden && visible && !timer)
           timer = setTimeout(step, 400);
+      });
+    }
+
+    // fx-12: click the demo to type with them. The others' cursors move to
+    // make room when you type before them, which is what OT does for real.
+    const input = $("[data-demo-input]");
+    const editorEl = $("[data-demo-editor]");
+    if (input && editorEl) {
+      const NAMES = [
+        "Kernel Panic",
+        "Stack Smasher",
+        "Byte Bandit",
+        "Cache Miss",
+        "Zero Day",
+        "Root Shell",
+        "Bit Flipper",
+        "Race Condition",
+      ];
+      const join = () => {
+        if (visitor) return;
+        const name = NAMES[Math.floor(Math.random() * NAMES.length)];
+        visitor = { name, hue: 280, text: "", offset: text.length };
+        cursors.push(visitor);
+        editorEl.classList.add("joined");
+        const avatar = $("[data-visitor-avatar]");
+        if (avatar) {
+          avatar.textContent = name[0];
+          avatar.style.setProperty("--hue", "280");
+          avatar.hidden = false;
+        }
+        const presence = $("[data-presence]");
+        if (presence) presence.textContent = "3 people here";
+        render(text, cursors);
+      };
+      const edit = (at, remove, insert) => {
+        text = text.slice(0, at) + insert + text.slice(at + remove);
+        const delta = insert.length - remove;
+        for (const c of cursors) {
+          if (c !== visitor && c.offset > at)
+            c.offset = Math.max(at, c.offset + delta);
+        }
+        visitor.offset = at + insert.length;
+        lastKey = performance.now();
+        render(text, cursors);
+      };
+      editorEl.addEventListener("click", () => {
+        input.focus({ preventScroll: true });
+        join();
+      });
+      input.addEventListener("focus", join);
+      input.addEventListener("input", () => {
+        const value = input.value.replace(/\r/g, "");
+        input.value = "";
+        if (!value || !visitor || text.length > 900) return;
+        edit(visitor.offset, 0, value);
+      });
+      input.addEventListener("keydown", (event) => {
+        if (!visitor) return;
+        const move = (to) => {
+          visitor.offset = Math.max(0, Math.min(text.length, to));
+          render(text, cursors);
+        };
+        if (event.key === "Backspace") {
+          if (visitor.offset > 0) edit(visitor.offset - 1, 1, "");
+        } else if (event.key === "Enter") edit(visitor.offset, 0, "\n");
+        else if (event.key === "ArrowLeft") move(visitor.offset - 1);
+        else if (event.key === "ArrowRight") move(visitor.offset + 1);
+        else if (event.key === "Escape") input.blur();
+        else return;
+        event.preventDefault();
       });
     }
   }

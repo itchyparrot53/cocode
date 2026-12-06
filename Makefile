@@ -50,8 +50,9 @@ down: ## Stop Docker Compose
 video: ## Render the explainer video (needs `npm install` in video/)
 	cd video && npm run render
 
-site: ## Rebuild the landing site's Coco bundle (site/assets/coco.js)
+site: ## Rebuild the landing site's bundles (site/assets/coco.js and fx.js)
 	npx esbuild site/src/coco.ts --bundle --minify --format=iife --target=es2020 --outfile=site/assets/coco.js
+	npx esbuild site/src/fx/index.ts --bundle --minify --format=iife --target=es2020 --outfile=site/assets/fx.js
 
 site-preview: site ## Serve the landing site at http://localhost:4173
 	mkdir -p site/assets/video

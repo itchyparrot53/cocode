@@ -21,9 +21,9 @@ on your server.
 
 <div align="center">
   <a href="docs/video/cocode-explainer.mp4">
-    <img src="docs/video/cocode-tour.gif" width="100%" alt="The 34-second CoCode tour: Coco assembles from code glyphs, two people type together, and the pad opens on Write code together. Just share the link. Click to watch with sound." />
+    <img src="docs/video/cocode-tour.gif" width="100%" alt="The 34-second CoCode tour: Coco assembles from code glyphs, two people type together, and the pad opens on Write code together. Just share the link. Click to watch." />
   </a>
-  <p><a href="docs/video/cocode-explainer.mp4">Watch the 34-second tour with sound</a></p>
+  <p><a href="docs/video/cocode-explainer.mp4">Watch the 34-second tour</a></p>
 </div>
 
 ## Quick start

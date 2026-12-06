@@ -70,6 +70,15 @@ function mount(canvas: HTMLCanvasElement) {
   const reduceMotion = window.matchMedia(
     "(prefers-reduced-motion: reduce)",
   ).matches;
+  // fx-07: data-field="calm" is a slower, dimmer field with nobody typing
+  // (used behind the closing call to action); data-avoid lists the copy to
+  // keep clear of.
+  const calm = canvas.dataset.field === "calm";
+  const avoid =
+    canvas.dataset.avoid ||
+    ".status-pill, .display, .lede, .hero-buttons, .facts";
+  const pace = calm ? 0.6 : 1;
+  const strength = calm ? 0.75 : 1;
 
   let width = 0;
   let height = 0;
@@ -103,9 +112,7 @@ function mount(canvas: HTMLCanvasElement) {
     // Keep text readable: dim the field behind every piece of copy.
     const pad = 14;
     rects = [];
-    for (const el of hero.querySelectorAll<HTMLElement>(
-      ".status-pill, .display, .lede, .hero-buttons, .facts",
-    )) {
+    for (const el of hero.querySelectorAll<HTMLElement>(avoid)) {
       const r = el.getBoundingClientRect();
       rects.push({
         x0: r.left - box.left - pad * 2,
@@ -115,7 +122,7 @@ function mount(canvas: HTMLCanvasElement) {
         dim: el.matches(".facts") ? 0.35 : 0.08,
       });
     }
-    const c = hero.querySelector<HTMLElement>(".hero-coco canvas");
+    const c = hero.querySelector<HTMLElement>("canvas[data-coco]");
     if (c) {
       const r = c.getBoundingClientRect();
       coco = {
@@ -170,7 +177,7 @@ function mount(canvas: HTMLCanvasElement) {
     index: number;
     next: number;
   };
-  const typists: Typist[] = PEOPLE.map((p, i) => ({
+  const typists: Typist[] = (calm ? [] : PEOPLE).map((p, i) => ({
     ...p,
     col: 0,
     row: 0,
@@ -324,7 +331,7 @@ function mount(canvas: HTMLCanvasElement) {
         const b = base[2] + (LIME[2] - base[2]) * k;
         const alpha = Math.min(
           0.6,
-          (0.08 + level * 0.3 + lit * 0.3 + shock * 0.35) * dim,
+          (0.08 + level * 0.3 + lit * 0.3 + shock * 0.35) * dim * strength,
         );
         ctx.fillStyle = `rgba(${r | 0},${g | 0},${b | 0},${alpha.toFixed(3)})`;
         ctx.fillText(glyph, x, y);
@@ -403,7 +410,8 @@ function mount(canvas: HTMLCanvasElement) {
     pointerX = -9999;
     pointerY = -9999;
   });
-  document.addEventListener("coco:hop", () => {
+  // Only this field's own Coco sends a shockwave through it.
+  hero.addEventListener("coco:hop", () => {
     shockStart = performance.now();
   });
 
@@ -419,7 +427,7 @@ function mount(canvas: HTMLCanvasElement) {
     if (!visible || document.hidden || now - last < FRAME_MS) return;
     last = now;
     step(now);
-    draw(now, (now - start) / 1000);
+    draw(now, ((now - start) / 1000) * pace);
   };
   requestAnimationFrame(tick);
 }

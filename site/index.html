@@ -49,11 +49,14 @@
       crossorigin
     />
     <link rel="stylesheet" href="./styles.css" />
+    <!-- fx: the visual pass. Each piece is tagged fx-NN; see IMPROVEMENTS.md. -->
+    <link rel="stylesheet" href="./fx.css" />
     <script>
       document.documentElement.classList.replace("no-js", "js");
     </script>
     <script src="./main.js" defer></script>
     <script src="./assets/coco.js" defer></script>
+    <script src="./assets/fx.js" defer></script>
   </head>
   <body>
     <div class="scroll-sentinel" aria-hidden="true"></div>
@@ -108,6 +111,17 @@
         </nav>
 
         <div class="header-actions">
+          <!-- fx-23 -->
+          <button
+            class="kbd-btn"
+            type="button"
+            data-palette-open
+            aria-label="Open the command palette"
+            hidden
+          >
+            <kbd data-mod-key>⌘</kbd><kbd>K</kbd>
+          </button>
+          <!-- /fx-23 -->
           <a
             class="btn btn-ghost btn-sm"
             href="https://github.com/itchyparrot53/cocode"
@@ -154,7 +168,22 @@
           </div>
         </nav>
       </div>
+      <!-- fx-24 -->
+      <div class="scroll-progress" aria-hidden="true"></div>
     </header>
+
+    <!-- fx-08 -->
+    <div class="coco-buddy" aria-hidden="true">
+      <canvas
+        data-coco
+        data-cols="26"
+        data-max-font="4.6"
+        data-mood="idle"
+        data-interactive
+      ></canvas>
+    </div>
+    <!-- fx-25 -->
+    <div class="pointer-glow" aria-hidden="true"></div>
 
     <main id="content">
       <!-- Hero -->
@@ -274,6 +303,93 @@
               </div>
             </div>
             <div class="window-body" id="shot" role="tabpanel">
+              <!-- fx-11: a live, fake pad. The screenshot below stays as the
+                   fallback and for the other tabs. -->
+              <div
+                class="pad-live"
+                data-pad-live
+                role="img"
+                aria-label="A CoCode pad with two people editing Rust: one selects a comment and rewrites it while the other types a new line."
+                hidden
+              >
+                <div class="pl-stage">
+                  <div class="pl-top">
+                    <span class="pl-brand">
+                      <svg viewBox="0 0 256 256" aria-hidden="true">
+                        <rect
+                          x="16"
+                          y="40"
+                          width="224"
+                          height="200"
+                          rx="72"
+                          fill="#1b1b1f"
+                        />
+                        <circle cx="184" cy="28.8" r="20.8" fill="#c6f36b" />
+                        <rect
+                          x="80"
+                          y="96"
+                          width="28.8"
+                          height="64"
+                          rx="9.6"
+                          fill="#c6f36b"
+                        />
+                        <rect
+                          x="147.2"
+                          y="96"
+                          width="28.8"
+                          height="64"
+                          rx="9.6"
+                          fill="#c6f36b"
+                        />
+                        <rect
+                          x="100"
+                          y="184"
+                          width="56"
+                          height="16"
+                          rx="8"
+                          fill="#c6f36b"
+                        />
+                      </svg>
+                      CoCode
+                    </span>
+                    <span class="pl-slash">/</span>
+                    <span class="pl-id">20261206sun-async-kernel</span>
+                    <span class="pl-right">
+                      <span class="pl-live"><i></i>Live</span>
+                      <span class="pl-avatars">
+                        <span class="avatar" style="--hue: 140">R</span>
+                        <span class="avatar" style="--hue: 24">P</span>
+                      </span>
+                      <span class="pl-chip">Lock</span>
+                      <span class="pl-chip pl-share">Share</span>
+                    </span>
+                  </div>
+                  <div class="pl-body">
+                    <div class="pl-side">
+                      <span class="pl-label">Language</span>
+                      <span class="pl-select">rust<i>▾</i></span>
+                      <span class="pl-label">2 people here</span>
+                      <span class="pl-person" style="--hue: 140"
+                        ><i></i>Rogue Daemon<em>you</em></span
+                      >
+                      <span class="pl-person" style="--hue: 24"
+                        ><i></i>Phantom Packet<em data-pl-follow
+                          >Follow</em
+                        ></span
+                      >
+                      <span class="pl-spacer"></span>
+                      <span class="pl-chip">Download</span>
+                      <span class="pl-chip">Example code</span>
+                      <span class="pl-note"
+                        >Anyone with the link can edit this pad. It's saved on
+                        the server.</span
+                      >
+                    </div>
+                    <div class="pl-code" data-pl-code></div>
+                  </div>
+                </div>
+              </div>
+              <!-- /fx-11 -->
               <img
                 src="./assets/shots/editor-dark.webp"
                 width="2400"
@@ -290,10 +406,14 @@
         </div>
       </section>
 
+      <!-- fx-09 -->
+      <div class="glyph-rule" data-rule aria-hidden="true"></div>
+
       <!-- Steps -->
       <section class="section" aria-labelledby="steps-title">
         <div class="container">
           <div class="section-head">
+            <!-- fx-22 --><span class="eyebrow">[01] start</span>
             <h2 class="h2" id="steps-title">
               <span>Three steps.</span>
               <span class="h2-mono">No sign-up in any of them.</span>
@@ -302,6 +422,12 @@
           <ol class="steps">
             <li class="step reveal">
               <span class="step-num mono">01</span>
+              <!-- fx-04 -->
+              <pre
+                class="step-art"
+                data-art="step-new"
+                aria-hidden="true"
+              ></pre>
               <h3>Open a pad</h3>
               <p>
                 Click <strong>New pad</strong> and you get a short link like
@@ -310,6 +436,12 @@
             </li>
             <li class="step reveal">
               <span class="step-num mono">02</span>
+              <!-- fx-04 -->
+              <pre
+                class="step-art"
+                data-art="step-share"
+                aria-hidden="true"
+              ></pre>
               <h3>Send the link</h3>
               <p>
                 Anyone with it can join. Add a password when the code is
@@ -318,6 +450,12 @@
             </li>
             <li class="step reveal">
               <span class="step-num mono">03</span>
+              <!-- fx-04 -->
+              <pre
+                class="step-art"
+                data-art="step-together"
+                aria-hidden="true"
+              ></pre>
               <h3>Code together</h3>
               <p>
                 Edits land in milliseconds. Close the tab and the pad waits on
@@ -332,6 +470,7 @@
       <section class="section section-band" aria-labelledby="live-title">
         <div class="container split">
           <div class="split-copy reveal">
+            <!-- fx-22 --><span class="eyebrow">[02] live</span>
             <h2 class="h2" id="live-title">
               <span>Two cursors.</span>
               <span class="h2-mono">One pad.</span>
@@ -349,30 +488,101 @@
           </div>
           <div
             class="editor reveal"
-            aria-label="An animated example of two people typing in the same file"
-            role="img"
+            aria-label="An animated example of two people typing in the same file. Click it to type with them."
+            role="group"
+            data-demo-editor
           >
             <div class="editor-bar">
               <span class="mono">greet.js</span>
+              <!-- fx-12 -->
+              <span class="join-hint" data-join-hint>Type with them</span>
               <span class="presence">
                 <span class="live-dot" aria-hidden="true"></span>
-                <span>2 people here</span>
+                <span data-presence>2 people here</span>
                 <span class="avatar" style="--hue: 200">N</span>
                 <span class="avatar" style="--hue: 14">R</span>
+                <!-- fx-12 -->
+                <span class="avatar" data-visitor-avatar hidden></span>
               </span>
             </div>
             <pre
               class="editor-code"
               aria-hidden="true"
             ><code data-demo></code></pre>
+            <!-- fx-12 -->
+            <textarea
+              class="demo-input"
+              data-demo-input
+              aria-label="Type into the example file"
+              autocapitalize="off"
+              autocomplete="off"
+              spellcheck="false"
+            ></textarea>
           </div>
         </div>
       </section>
+
+      <!-- fx-15: how sync works, pinned while you scroll -->
+      <section class="sync" id="sync" aria-labelledby="sync-title" data-sync>
+        <div class="sync-sticky">
+          <div class="container sync-grid">
+            <div class="sync-copy">
+              <span class="eyebrow">[03] sync</span>
+              <h2 class="h2" id="sync-title">
+                <span>Same moment.</span>
+                <span class="h2-mono">Same result.</span>
+              </h2>
+              <ol class="sync-steps">
+                <li data-sync-step>
+                  <b>Both see the same line.</b> Null Pointer and Rogue Daemon
+                  have <code>hello world</code> open.
+                </li>
+                <li data-sync-step>
+                  <b>They type at the same moment.</b> One adds "big", the other
+                  adds "!". Each sees their own edit straight away.
+                </li>
+                <li data-sync-step>
+                  <b>The server puts them in order.</b> "big" arrived first, so
+                  the "!" moves four places along to stay at the end.
+                </li>
+                <li data-sync-step>
+                  <b>Everyone ends up with the same text.</b> No locks, no lost
+                  keystrokes, and nobody waits.
+                </li>
+              </ol>
+              <div class="sync-dots" aria-hidden="true">
+                <i></i><i></i><i></i><i></i>
+              </div>
+            </div>
+            <div class="sync-stage" aria-hidden="true">
+              <div class="sync-client" style="--hue: 200">
+                <span class="sync-name">Null Pointer</span>
+                <pre data-sync-a></pre>
+                <span class="sync-op" data-sync-op-a></span>
+              </div>
+              <div class="sync-server">
+                <span class="sync-name">your server</span>
+                <pre data-sync-log></pre>
+              </div>
+              <div class="sync-client" style="--hue: 14">
+                <span class="sync-name">Rogue Daemon</span>
+                <pre data-sync-b></pre>
+                <span class="sync-op" data-sync-op-b></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- /fx-15 -->
+
+      <!-- fx-09 -->
+      <div class="glyph-rule" data-rule aria-hidden="true"></div>
 
       <!-- Features -->
       <section class="section" id="features" aria-labelledby="features-title">
         <div class="container">
           <div class="section-head">
+            <!-- fx-22 --><span class="eyebrow">[04] features</span>
             <h2 class="h2" id="features-title">
               <span>Small, and built to last.</span>
               <span class="h2-mono">Everything is included.</span>
@@ -383,91 +593,113 @@
             </p>
           </div>
 
-          <div class="ledger">
-            <article class="ledger-item reveal">
-              <span class="glyph mono" aria-hidden="true">&gt;_</span>
-              <div>
+          <!-- fx-16: bento grid with an ASCII animation per tile -->
+          <div class="bento">
+            <article class="tile tile-wide reveal" data-spot>
+              <div class="tile-head">
+                <span class="glyph mono" aria-hidden="true">&gt;_</span>
                 <h3>Real-time pads</h3>
-                <p>
-                  Live cursors, selections and name tags. Operational
-                  transformation runs in WebAssembly in the browser and in Rust
-                  on the server.
-                </p>
               </div>
+              <p>
+                Live cursors, selections and name tags. Operational
+                transformation runs in WebAssembly in the browser and in Rust on
+                the server.
+              </p>
+              <pre
+                class="tile-art"
+                data-art="realtime"
+                aria-hidden="true"
+              ></pre>
             </article>
-            <article class="ledger-item reveal">
-              <span class="glyph mono" aria-hidden="true">~&gt;</span>
-              <div>
-                <h3>Heals itself</h3>
-                <p>
-                  Every reconnect starts from a snapshot, so flaky Wi-Fi,
-                  restarts and deploys don't lose work. Oversized pastes are
-                  undone with a message.
-                </p>
-              </div>
-            </article>
-            <article class="ledger-item reveal">
-              <span class="glyph mono" aria-hidden="true">[*]</span>
-              <div>
+            <article class="tile tile-tall reveal" data-spot>
+              <div class="tile-head">
+                <span class="glyph mono" aria-hidden="true">[*]</span>
                 <h3>Password-protected pads</h3>
-                <p>
-                  Lock, change or remove a password from the top bar. Only
-                  salted argon2 hashes are stored, and guessing is rate-limited.
-                </p>
               </div>
+              <p>
+                Lock, change or remove a password from the top bar. Only salted
+                argon2 hashes are stored, and guessing is rate-limited.
+              </p>
+              <pre class="tile-art" data-art="lock" aria-hidden="true"></pre>
             </article>
-            <article class="ledger-item reveal">
-              <span class="glyph mono" aria-hidden="true">{ }</span>
-              <div>
+            <article class="tile reveal" data-spot>
+              <div class="tile-head">
+                <span class="glyph mono" aria-hidden="true">~&gt;</span>
+                <h3>Heals itself</h3>
+              </div>
+              <p>
+                Every reconnect starts from a snapshot, so flaky Wi-Fi, restarts
+                and deploys don't lose work. Oversized pastes are undone with a
+                message.
+              </p>
+              <pre class="tile-art" data-art="heal" aria-hidden="true"></pre>
+            </article>
+            <article class="tile reveal" data-spot>
+              <div class="tile-head">
+                <span class="glyph mono" aria-hidden="true">{ }</span>
                 <h3>The editor from VS Code</h3>
-                <p>
-                  Monaco, with highlighting for 80 languages. Paste code and
-                  CoCode picks the language. Download with the right file
-                  extension.
-                </p>
               </div>
+              <p>
+                Monaco, with highlighting for 80 languages. Paste code and
+                CoCode picks the language. Download with the right file
+                extension.
+              </p>
+              <pre
+                class="tile-art"
+                data-art="languages"
+                aria-hidden="true"
+              ></pre>
             </article>
-            <article class="ledger-item reveal">
-              <span class="glyph mono" aria-hidden="true">-&gt;</span>
-              <div>
+            <article class="tile reveal" data-spot>
+              <div class="tile-head">
+                <span class="glyph mono" aria-hidden="true">-&gt;</span>
                 <h3>Follow mode</h3>
-                <p>
-                  Click a collaborator to follow their cursor through the file.
-                  Made for walkthroughs, teaching and interviews.
-                </p>
               </div>
+              <p>
+                Click a collaborator to follow their cursor through the file.
+                Made for walkthroughs, teaching and interviews.
+              </p>
+              <pre class="tile-art" data-art="follow" aria-hidden="true"></pre>
             </article>
-            <article class="ledger-item reveal">
-              <span class="glyph mono" aria-hidden="true">( )</span>
-              <div>
+            <article class="tile reveal" data-spot>
+              <div class="tile-head">
+                <span class="glyph mono" aria-hidden="true">( )</span>
                 <h3>Dark, light and mobile</h3>
-                <p>
-                  Dark by default, a matching light theme, and a pad menu that
-                  works on a phone.
-                </p>
               </div>
+              <p>
+                Dark by default, a matching light theme, and a pad menu that
+                works on a phone.
+              </p>
+              <pre class="tile-art" data-art="themes" aria-hidden="true"></pre>
             </article>
-            <article class="ledger-item reveal">
-              <span class="glyph mono" aria-hidden="true">#!</span>
-              <div>
+            <article class="tile reveal" data-spot>
+              <div class="tile-head">
+                <span class="glyph mono" aria-hidden="true">#!</span>
                 <h3>Self-hosting done properly</h3>
-                <p>
-                  Health checks, retention, security headers, multi-arch images
-                  and a clean shutdown that saves every open pad.
-                </p>
               </div>
+              <p>
+                Health checks, retention, security headers, multi-arch images
+                and a clean shutdown that saves every open pad.
+              </p>
+              <pre class="tile-art" data-art="ops" aria-hidden="true"></pre>
             </article>
-            <article class="ledger-item reveal">
-              <span class="glyph mono" aria-hidden="true">::</span>
-              <div>
+            <article class="tile tile-strip reveal" data-spot>
+              <div class="tile-head">
+                <span class="glyph mono" aria-hidden="true">::</span>
                 <h3>Private by default</h3>
-                <p>
-                  No analytics and no third-party requests. Fonts and the editor
-                  are served by CoCode, so the browser only talks to your
-                  server.
-                </p>
               </div>
+              <p>
+                No analytics and no third-party requests. Fonts and the editor
+                are served by CoCode, so the browser only talks to your server.
+              </p>
+              <pre class="tile-art" data-art="private" aria-hidden="true"></pre>
             </article>
+          </div>
+          <!-- /fx-16 -->
+
+          <!-- fx-10 -->
+          <div class="marquee" data-marquee aria-hidden="true">
+            <div class="marquee-track" data-marquee-track></div>
           </div>
         </div>
       </section>
@@ -476,14 +708,16 @@
       <section class="section section-band" aria-labelledby="tour-title">
         <div class="container">
           <div class="section-head center">
+            <!-- fx-22 --><span class="eyebrow">[05] tour</span>
             <h2 class="h2" id="tour-title">
               <span>The 34-second tour.</span>
-              <span class="h2-mono">Sound on, if you like.</span>
+              <span class="h2-mono">From link to live code.</span>
             </h2>
           </div>
-          <div class="video-frame reveal">
+          <div class="video-frame reveal" data-video>
             <video
               controls
+              muted
               playsinline
               preload="none"
               poster="./assets/video-poster.webp"
@@ -499,6 +733,12 @@
                 >Watch the tour on GitHub</a
               >
             </video>
+            <!-- fx-03 -->
+            <button class="play" type="button" data-play hidden>
+              <span class="play-icon" aria-hidden="true"></span>
+              <span>Play the tour</span>
+              <span class="play-time mono">0:34</span>
+            </button>
           </div>
         </div>
       </section>
@@ -507,75 +747,89 @@
       <section class="section" id="coco" aria-labelledby="coco-title">
         <div class="container">
           <div class="section-head center">
+            <!-- fx-22 --><span class="eyebrow">[06] coco</span>
             <h2 class="h2" id="coco-title">
               <span>Meet Coco.</span>
               <span class="h2-mono">A prompt with a face.</span>
             </h2>
             <p class="section-lead">
               Coco is a terminal creature made entirely of text: cursor eyes, a
-              prompt for a mouth, and a live light on his antenna. The same
-              renderer draws him here and in the app, where he follows your
-              pointer, guards locked pads and naps while a pad connects.
+              prompt for a mouth, and a live light on his antenna. Everything
+              below is drawn in characters by the same renderer as the app. Go
+              on, say hello.
             </p>
           </div>
-          <ul class="moods">
-            <li class="mood reveal">
-              <div class="mood-stage">
-                <canvas
-                  data-coco
-                  data-cols="34"
-                  data-max-font="8"
-                  data-mood="idle"
-                  role="img"
-                  aria-label="Coco idle"
-                ></canvas>
+          <!-- fx-26: Coco's playground, one ASCII engine for the whole scene -->
+          <div class="coco-lab reveal" data-coco-lab>
+            <div class="lab-bar">
+              <span class="lab-title mono">~/coco</span>
+              <div class="lab-moods" role="group" aria-label="Coco's mood">
+                <button type="button" data-lab-mood="idle" aria-pressed="true">
+                  Idle
+                </button>
+                <button
+                  type="button"
+                  data-lab-mood="happy"
+                  aria-pressed="false"
+                >
+                  Happy
+                </button>
+                <button
+                  type="button"
+                  data-lab-mood="guard"
+                  aria-pressed="false"
+                >
+                  Guard
+                </button>
+                <button
+                  type="button"
+                  data-lab-mood="sleepy"
+                  aria-pressed="false"
+                >
+                  Sleepy
+                </button>
               </div>
-              <h3>Idle</h3>
-              <p>Looks around and blinks. On the welcome page.</p>
-            </li>
-            <li class="mood reveal">
-              <div class="mood-stage">
-                <canvas
-                  data-coco
-                  data-cols="34"
-                  data-max-font="8"
-                  data-mood="happy"
-                  role="img"
-                  aria-label="Coco happy"
-                ></canvas>
-              </div>
-              <h3>Happy</h3>
-              <p>Hops when you click him, with a burst of code.</p>
-            </li>
-            <li class="mood reveal">
-              <div class="mood-stage">
-                <canvas
-                  data-coco
-                  data-cols="34"
-                  data-max-font="8"
-                  data-mood="guard"
-                  role="img"
-                  aria-label="Coco on guard"
-                ></canvas>
-              </div>
-              <h3>Guard</h3>
-              <p>Narrowed eyes, calm. On a locked pad.</p>
-            </li>
-            <li class="mood reveal">
-              <div class="mood-stage">
-                <canvas
-                  data-coco
-                  data-cols="34"
-                  data-max-font="8"
-                  data-mood="sleepy"
-                  role="img"
-                  aria-label="Coco sleepy"
-                ></canvas>
-              </div>
-              <h3>Sleepy</h3>
-              <p>Dozes while the server wakes up.</p>
-            </li>
-          </ul>
+              <button
+                type="button"
+                class="lab-lights"
+                data-lab-lights
+                aria-pressed="false"
+              >
+                Lights off
+              </button>
+            </div>
+            <div class="lab-stage">
+              <canvas
+                data-lab-canvas
+                tabindex="0"
+                role="img"
+                aria-label="Coco on a stage drawn in text. Click him to hop, drag him, or click the stage and he walks there. Arrow keys walk, Space hops."
+              ></canvas>
+              <p class="lab-hint mono" aria-hidden="true">
+                click him · drag him · click the floor · rub for hearts
+              </p>
+            </div>
+            <form class="lab-feed" data-lab-feed autocomplete="off">
+              <span class="lab-prompt mono" aria-hidden="true">&gt;</span>
+              <label class="visually-hidden" for="lab-input">
+                Feed Coco some code
+              </label>
+              <input
+                id="lab-input"
+                class="mono"
+                type="text"
+                maxlength="60"
+                spellcheck="false"
+                placeholder="type some code to feed Coco"
+              />
+              <span class="lab-count mono" data-lab-count>0 chars eaten</span>
+            </form>
+            <p class="visually-hidden" aria-live="polite" data-lab-say></p>
+          </div>
+          <p class="lab-caption" data-lab-caption>
+            Idle. Looks around and blinks. You'll meet him on the welcome page.
+          </p>
+          <!-- /fx-26 -->
         </div>
       </section>
 
@@ -587,6 +841,7 @@
       >
         <div class="container">
           <div class="section-head">
+            <!-- fx-22 --><span class="eyebrow">[07] self-host</span>
             <h2 class="h2" id="self-host-title">
               <span>Run it tonight.</span>
               <span class="h2-mono">One container, one volume.</span>
@@ -645,7 +900,8 @@
                 >
                   <span class="copy-label">Copy</span>
                 </button>
-                <pre><code id="cmd-docker">docker run -d --name cocode --restart unless-stopped \
+                <pre><code id="cmd-docker">docker run -d --name cocode \
+  --restart unless-stopped \
   -p 3030:3030 \
   -v cocode-data:/data \
   -e SQLITE_URI=sqlite:///data/cocode.db \
@@ -757,15 +1013,15 @@ docker compose up -d --build</code></pre>
               <pre
                 class="arch-diagram mono"
                 aria-label="Browser connects over one WebSocket per pad to the Rust server, which keeps pads in memory and optionally in SQLite."
-              ><span class="a-node">Browser</span>
+              ><span class="a-node" data-a="0">Browser</span>
 <span class="a-dim">  Monaco · WebAssembly OT</span>
-<span class="a-dim">        │</span>  <span class="a-label">WebSocket per pad</span>
-<span class="a-dim">        ▼</span>
-<span class="a-node">Rust server</span>
+        <span class="a-path" data-a="1">│</span>  <span class="a-label">WebSocket per pad</span>
+        <span class="a-path" data-a="2">▼</span>
+<span class="a-node" data-a="3">Rust server</span>
 <span class="a-dim">  warp · tokio · argon2</span>
-<span class="a-dim">        │</span>
-<span class="a-dim">        ├──</span> in-memory pads
-<span class="a-dim">        └──</span> <span class="a-live">/data/cocode.db</span></pre>
+        <span class="a-path" data-a="4">│</span>
+        <span class="a-path" data-a="5">├──</span> in-memory pads
+        <span class="a-path" data-a="6">└──</span> <span class="a-live" data-a="7">/data/cocode.db</span></pre>
               <ul class="links">
                 <li>
                   <a
@@ -789,6 +1045,7 @@ docker compose up -d --build</code></pre>
       <section class="section" id="faq" aria-labelledby="faq-title">
         <div class="container narrow">
           <div class="section-head center">
+            <!-- fx-22 --><span class="eyebrow">[08] faq</span>
             <h2 class="h2" id="faq-title">
               <span>Questions.</span>
               <span class="h2-mono">Short answers.</span>
@@ -857,10 +1114,32 @@ docker compose up -d --build</code></pre>
         </div>
       </section>
 
+      <!-- fx-09 -->
+      <div class="glyph-rule" data-rule aria-hidden="true"></div>
+
       <!-- CTA -->
       <section class="section cta" aria-labelledby="cta-title">
+        <!-- fx-07 -->
+        <canvas
+          class="hero-field"
+          data-field="calm"
+          data-avoid=".display, .hero-buttons"
+          aria-hidden="true"
+        ></canvas>
         <div class="hero-glow" aria-hidden="true"></div>
         <div class="container center">
+          <!-- fx-07 -->
+          <div class="cta-coco">
+            <canvas
+              data-coco
+              data-cols="40"
+              data-max-font="6.5"
+              data-interactive
+              tabindex="0"
+              role="img"
+              aria-label="Coco again. Click him and he hops."
+            ></canvas>
+          </div>
           <svg class="cta-mark reveal" viewBox="0 0 256 256" aria-hidden="true">
             <rect
               x="16"
@@ -998,6 +1277,10 @@ docker compose up -d --build</code></pre>
             >
           </div>
         </nav>
+      </div>
+      <!-- fx-06 -->
+      <div class="container wordmark" aria-hidden="true">
+        <canvas data-wordmark></canvas>
       </div>
       <div class="container footer-base">
         <p>

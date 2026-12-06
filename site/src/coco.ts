@@ -47,7 +47,8 @@ function mount(canvas: HTMLCanvasElement) {
   if (!ctx) return;
   const cols = Number(canvas.dataset.cols) || 44;
   const rows = Math.round(cols / 2);
-  const mood = (canvas.dataset.mood as Mood) || "idle";
+  // fx-08: the mood is read live, so the corner Coco can change with the page.
+  const moodNow = () => (canvas.dataset.mood as Mood) || "idle";
   const interactive = "interactive" in canvas.dataset;
   const maxFont = Number(canvas.dataset.maxFont) || 12;
   const fitTo = canvas.parentElement!;
@@ -113,8 +114,8 @@ function mount(canvas: HTMLCanvasElement) {
     }
   };
 
-  const still = () => draw({ ...RESTING_POSE, mood });
-  let lastPose: CocoPose = { ...RESTING_POSE, mood };
+  const still = () => draw({ ...RESTING_POSE, mood: moodNow() });
+  let lastPose: CocoPose = { ...RESTING_POSE, mood: moodNow() };
 
   size();
   still();
@@ -187,6 +188,8 @@ function mount(canvas: HTMLCanvasElement) {
       }
     };
     canvas.addEventListener("click", hop);
+    // fx-08 and fx-20: other parts of the page can make Coco hop.
+    canvas.addEventListener("coco:cheer", hop);
     canvas.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
@@ -244,6 +247,7 @@ function mount(canvas: HTMLCanvasElement) {
       s.a = 1 - (now - s.born) / 1100;
     }
 
+    const mood = moodNow();
     const current: Mood =
       mood === "idle" && (hovering || now < happyUntil) ? "happy" : mood;
     lastPose = {
