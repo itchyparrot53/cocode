@@ -14,3 +14,7 @@ pkg-node
 
 # Local tool state
 .gstack
+.claude/launch.json
+
+# Copied in by the Pages workflow (see site/README.md)
+site/assets/video

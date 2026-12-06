@@ -1,0 +1,1013 @@
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CoCode: write code together, on your own server</title>
+    <meta
+      name="description"
+      content="CoCode is a self-hosted, real-time code pad. Open a pad, send the link, and everyone edits the same code. No accounts, nothing to install, one small Docker container."
+    />
+    <link rel="canonical" href="https://itchyparrot53.github.io/cocode/" />
+    <meta name="theme-color" content="#0f0f11" />
+    <meta name="color-scheme" content="dark" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="CoCode" />
+    <meta property="og:title" content="CoCode: write code together" />
+    <meta
+      property="og:description"
+      content="A self-hosted, real-time code pad. Open a pad, send the link, code together. No accounts."
+    />
+    <meta property="og:url" content="https://itchyparrot53.github.io/cocode/" />
+    <meta
+      property="og:image"
+      content="https://itchyparrot53.github.io/cocode/assets/brand/og-image.jpg"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="600" />
+    <meta
+      property="og:image:alt"
+      content="Coco, made of code glyphs, standing on an editor where two people are typing, above the headline Write code together."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="icon" href="./assets/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./assets/brand/apple-touch-icon.png" />
+    <link
+      rel="preload"
+      href="./assets/fonts/geist.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="./assets/fonts/geist-mono.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <script>
+      document.documentElement.classList.replace("no-js", "js");
+    </script>
+    <script src="./main.js" defer></script>
+    <script src="./assets/coco.js" defer></script>
+  </head>
+  <body>
+    <div class="scroll-sentinel" aria-hidden="true"></div>
+    <a class="skip-link" href="#content">Skip to content</a>
+
+    <header class="site-header" id="top">
+      <div class="container header-inner">
+        <a class="brand" href="#top" aria-label="CoCode home">
+          <svg class="brand-mark" viewBox="0 0 256 256" aria-hidden="true">
+            <rect
+              x="16"
+              y="40"
+              width="224"
+              height="200"
+              rx="72"
+              fill="#1b1b1f"
+            />
+            <circle cx="184" cy="28.8" r="20.8" fill="#c6f36b" />
+            <rect
+              x="80"
+              y="96"
+              width="28.8"
+              height="64"
+              rx="9.6"
+              fill="#c6f36b"
+            />
+            <rect
+              x="147.2"
+              y="96"
+              width="28.8"
+              height="64"
+              rx="9.6"
+              fill="#c6f36b"
+            />
+            <rect
+              x="100"
+              y="184"
+              width="56"
+              height="16"
+              rx="8"
+              fill="#c6f36b"
+            />
+          </svg>
+          <span class="brand-word">CoCode</span>
+        </a>
+
+        <nav class="primary-nav" aria-label="Primary">
+          <a href="#features">Features</a>
+          <a href="#coco">Coco</a>
+          <a href="#self-host">Self-host</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+
+        <div class="header-actions">
+          <a
+            class="btn btn-ghost btn-sm"
+            href="https://github.com/itchyparrot53/cocode"
+            data-stars-link
+          >
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
+              />
+            </svg>
+            <span>GitHub</span>
+            <span class="star-count" data-stars hidden></span>
+          </a>
+          <a class="btn btn-primary btn-sm" href="#self-host">Get started</a>
+        </div>
+
+        <button
+          class="menu-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="mobile-menu"
+        >
+          <span class="menu-icon" aria-hidden="true"
+            ><span></span><span></span
+          ></span>
+          <span class="visually-hidden">Menu</span>
+        </button>
+      </div>
+
+      <div class="mobile-menu" id="mobile-menu" hidden>
+        <nav class="container" aria-label="Mobile">
+          <a href="#features">Features</a>
+          <a href="#coco">Coco</a>
+          <a href="#self-host">Self-host</a>
+          <a href="#faq">FAQ</a>
+          <div class="mobile-actions">
+            <a
+              class="btn btn-ghost"
+              href="https://github.com/itchyparrot53/cocode"
+              >View on GitHub</a
+            >
+            <a class="btn btn-primary" href="#self-host">Get started</a>
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    <main id="content">
+      <!-- Hero -->
+      <section class="hero">
+        <canvas class="hero-field" data-field aria-hidden="true"></canvas>
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="container hero-inner">
+          <a
+            class="status-pill"
+            href="https://github.com/itchyparrot53/cocode/blob/main/CHANGELOG.md"
+          >
+            <span class="live-dot" aria-hidden="true"></span>
+            <span>Public beta</span>
+            <span class="status-sep" aria-hidden="true">/</span>
+            <span class="mono" data-version>v0.1.0</span>
+          </a>
+
+          <div class="hero-coco">
+            <canvas
+              data-coco
+              data-cols="48"
+              data-max-font="10"
+              data-interactive
+              tabindex="0"
+              role="img"
+              aria-label="Coco, the CoCode mascot, made of code characters. Click him and he hops."
+            ></canvas>
+          </div>
+
+          <h1 class="display">
+            <span class="display-sans">Write code together.</span>
+            <span class="display-mono">Just share the link.</span>
+          </h1>
+
+          <p class="lede">
+            CoCode is a code pad you run on your own server. Open a pad, send
+            the link, and everyone edits the same code in real time. No
+            accounts, nothing to install.
+          </p>
+
+          <div class="hero-buttons">
+            <a class="btn btn-primary btn-lg" href="#self-host">
+              Get started
+              <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M3 8h10M9 4l4 4-4 4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </a>
+            <a
+              class="btn btn-ghost btn-lg"
+              href="https://github.com/itchyparrot53/cocode"
+            >
+              View on GitHub
+            </a>
+          </div>
+
+          <ul class="facts" aria-label="CoCode in numbers">
+            <li><strong>22 MB</strong><span>Docker image</span></li>
+            <li><strong>1 file</strong><span>SQLite, optional</span></li>
+            <li><strong>0</strong><span>accounts needed</span></li>
+            <li><strong>80</strong><span>languages</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Product -->
+      <section class="section product" aria-labelledby="product-title">
+        <div class="container">
+          <h2 class="visually-hidden" id="product-title">See CoCode</h2>
+          <div class="window reveal">
+            <div class="window-bar">
+              <span class="window-dots" aria-hidden="true"
+                ><i></i><i></i><i></i
+              ></span>
+              <span class="window-url mono"
+                >your-server.dev/#20261206sun-async-kernel</span
+              >
+              <div class="tabs" role="tablist" aria-label="Screens">
+                <button
+                  role="tab"
+                  aria-selected="true"
+                  aria-controls="shot"
+                  data-shot="editor-dark"
+                >
+                  Editor
+                </button>
+                <button
+                  role="tab"
+                  aria-selected="false"
+                  aria-controls="shot"
+                  data-shot="welcome-dark"
+                >
+                  Welcome
+                </button>
+                <button
+                  role="tab"
+                  aria-selected="false"
+                  aria-controls="shot"
+                  data-shot="lock-dark"
+                >
+                  Locked
+                </button>
+                <button
+                  role="tab"
+                  aria-selected="false"
+                  aria-controls="shot"
+                  data-shot="editor-light"
+                >
+                  Light
+                </button>
+              </div>
+            </div>
+            <div class="window-body" id="shot" role="tabpanel">
+              <img
+                src="./assets/shots/editor-dark.webp"
+                width="2400"
+                height="1500"
+                alt="A CoCode pad with two people editing Rust, a collaborator's name tag on their cursor, and the people list."
+                data-shot-img
+                fetchpriority="high"
+              />
+            </div>
+          </div>
+          <p class="window-caption" data-shot-caption>
+            Two people, one pad. Every cursor carries a name.
+          </p>
+        </div>
+      </section>
+
+      <!-- Steps -->
+      <section class="section" aria-labelledby="steps-title">
+        <div class="container">
+          <div class="section-head">
+            <h2 class="h2" id="steps-title">
+              <span>Three steps.</span>
+              <span class="h2-mono">No sign-up in any of them.</span>
+            </h2>
+          </div>
+          <ol class="steps">
+            <li class="step reveal">
+              <span class="step-num mono">01</span>
+              <h3>Open a pad</h3>
+              <p>
+                Click <strong>New pad</strong> and you get a short link like
+                <code>/#20261206sun-async-kernel</code>.
+              </p>
+            </li>
+            <li class="step reveal">
+              <span class="step-num mono">02</span>
+              <h3>Send the link</h3>
+              <p>
+                Anyone with it can join. Add a password when the code is
+                private.
+              </p>
+            </li>
+            <li class="step reveal">
+              <span class="step-num mono">03</span>
+              <h3>Code together</h3>
+              <p>
+                Edits land in milliseconds. Close the tab and the pad waits on
+                your server.
+              </p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- Live demo -->
+      <section class="section section-band" aria-labelledby="live-title">
+        <div class="container split">
+          <div class="split-copy reveal">
+            <h2 class="h2" id="live-title">
+              <span>Two cursors.</span>
+              <span class="h2-mono">One pad.</span>
+            </h2>
+            <p>
+              Every keystroke shows up as it happens, with a cursor, a selection
+              and a name tag for each person. Operational transformation keeps
+              everyone's edits in order, even on the same line at the same
+              moment.
+            </p>
+            <p class="muted">
+              Newcomers get a random hacker name, like Null Pointer or Rogue
+              Daemon, until they pick their own.
+            </p>
+          </div>
+          <div
+            class="editor reveal"
+            aria-label="An animated example of two people typing in the same file"
+            role="img"
+          >
+            <div class="editor-bar">
+              <span class="mono">greet.js</span>
+              <span class="presence">
+                <span class="live-dot" aria-hidden="true"></span>
+                <span>2 people here</span>
+                <span class="avatar" style="--hue: 200">N</span>
+                <span class="avatar" style="--hue: 14">R</span>
+              </span>
+            </div>
+            <pre
+              class="editor-code"
+              aria-hidden="true"
+            ><code data-demo></code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section class="section" id="features" aria-labelledby="features-title">
+        <div class="container">
+          <div class="section-head">
+            <h2 class="h2" id="features-title">
+              <span>Small, and built to last.</span>
+              <span class="h2-mono">Everything is included.</span>
+            </h2>
+            <p class="section-lead">
+              One container, no account system and no third-party services.
+              Here's what you get when you run it.
+            </p>
+          </div>
+
+          <div class="ledger">
+            <article class="ledger-item reveal">
+              <span class="glyph mono" aria-hidden="true">&gt;_</span>
+              <div>
+                <h3>Real-time pads</h3>
+                <p>
+                  Live cursors, selections and name tags. Operational
+                  transformation runs in WebAssembly in the browser and in Rust
+                  on the server.
+                </p>
+              </div>
+            </article>
+            <article class="ledger-item reveal">
+              <span class="glyph mono" aria-hidden="true">~&gt;</span>
+              <div>
+                <h3>Heals itself</h3>
+                <p>
+                  Every reconnect starts from a snapshot, so flaky Wi-Fi,
+                  restarts and deploys don't lose work. Oversized pastes are
+                  undone with a message.
+                </p>
+              </div>
+            </article>
+            <article class="ledger-item reveal">
+              <span class="glyph mono" aria-hidden="true">[*]</span>
+              <div>
+                <h3>Password-protected pads</h3>
+                <p>
+                  Lock, change or remove a password from the top bar. Only
+                  salted argon2 hashes are stored, and guessing is rate-limited.
+                </p>
+              </div>
+            </article>
+            <article class="ledger-item reveal">
+              <span class="glyph mono" aria-hidden="true">{ }</span>
+              <div>
+                <h3>The editor from VS Code</h3>
+                <p>
+                  Monaco, with highlighting for 80 languages. Paste code and
+                  CoCode picks the language. Download with the right file
+                  extension.
+                </p>
+              </div>
+            </article>
+            <article class="ledger-item reveal">
+              <span class="glyph mono" aria-hidden="true">-&gt;</span>
+              <div>
+                <h3>Follow mode</h3>
+                <p>
+                  Click a collaborator to follow their cursor through the file.
+                  Made for walkthroughs, teaching and interviews.
+                </p>
+              </div>
+            </article>
+            <article class="ledger-item reveal">
+              <span class="glyph mono" aria-hidden="true">( )</span>
+              <div>
+                <h3>Dark, light and mobile</h3>
+                <p>
+                  Dark by default, a matching light theme, and a pad menu that
+                  works on a phone.
+                </p>
+              </div>
+            </article>
+            <article class="ledger-item reveal">
+              <span class="glyph mono" aria-hidden="true">#!</span>
+              <div>
+                <h3>Self-hosting done properly</h3>
+                <p>
+                  Health checks, retention, security headers, multi-arch images
+                  and a clean shutdown that saves every open pad.
+                </p>
+              </div>
+            </article>
+            <article class="ledger-item reveal">
+              <span class="glyph mono" aria-hidden="true">::</span>
+              <div>
+                <h3>Private by default</h3>
+                <p>
+                  No analytics and no third-party requests. Fonts and the editor
+                  are served by CoCode, so the browser only talks to your
+                  server.
+                </p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Video -->
+      <section class="section section-band" aria-labelledby="tour-title">
+        <div class="container">
+          <div class="section-head center">
+            <h2 class="h2" id="tour-title">
+              <span>The 34-second tour.</span>
+              <span class="h2-mono">Sound on, if you like.</span>
+            </h2>
+          </div>
+          <div class="video-frame reveal">
+            <video
+              controls
+              playsinline
+              preload="none"
+              poster="./assets/video-poster.webp"
+              width="1920"
+              height="1080"
+            >
+              <source
+                src="./assets/video/cocode-explainer.mp4"
+                type="video/mp4"
+              />
+              <a
+                href="https://github.com/itchyparrot53/cocode/blob/main/docs/video/cocode-explainer.mp4"
+                >Watch the tour on GitHub</a
+              >
+            </video>
+          </div>
+        </div>
+      </section>
+
+      <!-- Coco -->
+      <section class="section" id="coco" aria-labelledby="coco-title">
+        <div class="container">
+          <div class="section-head center">
+            <h2 class="h2" id="coco-title">
+              <span>Meet Coco.</span>
+              <span class="h2-mono">A prompt with a face.</span>
+            </h2>
+            <p class="section-lead">
+              Coco is a terminal creature made entirely of text: cursor eyes, a
+              prompt for a mouth, and a live light on his antenna. The same
+              renderer draws him here and in the app, where he follows your
+              pointer, guards locked pads and naps while a pad connects.
+            </p>
+          </div>
+          <ul class="moods">
+            <li class="mood reveal">
+              <div class="mood-stage">
+                <canvas
+                  data-coco
+                  data-cols="34"
+                  data-max-font="8"
+                  data-mood="idle"
+                  role="img"
+                  aria-label="Coco idle"
+                ></canvas>
+              </div>
+              <h3>Idle</h3>
+              <p>Looks around and blinks. On the welcome page.</p>
+            </li>
+            <li class="mood reveal">
+              <div class="mood-stage">
+                <canvas
+                  data-coco
+                  data-cols="34"
+                  data-max-font="8"
+                  data-mood="happy"
+                  role="img"
+                  aria-label="Coco happy"
+                ></canvas>
+              </div>
+              <h3>Happy</h3>
+              <p>Hops when you click him, with a burst of code.</p>
+            </li>
+            <li class="mood reveal">
+              <div class="mood-stage">
+                <canvas
+                  data-coco
+                  data-cols="34"
+                  data-max-font="8"
+                  data-mood="guard"
+                  role="img"
+                  aria-label="Coco on guard"
+                ></canvas>
+              </div>
+              <h3>Guard</h3>
+              <p>Narrowed eyes, calm. On a locked pad.</p>
+            </li>
+            <li class="mood reveal">
+              <div class="mood-stage">
+                <canvas
+                  data-coco
+                  data-cols="34"
+                  data-max-font="8"
+                  data-mood="sleepy"
+                  role="img"
+                  aria-label="Coco sleepy"
+                ></canvas>
+              </div>
+              <h3>Sleepy</h3>
+              <p>Dozes while the server wakes up.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Self-host -->
+      <section
+        class="section section-band"
+        id="self-host"
+        aria-labelledby="self-host-title"
+      >
+        <div class="container">
+          <div class="section-head">
+            <h2 class="h2" id="self-host-title">
+              <span>Run it tonight.</span>
+              <span class="h2-mono">One container, one volume.</span>
+            </h2>
+            <p class="section-lead">
+              You need Docker Engine 24 or later. Images are published for amd64
+              and arm64, so a Raspberry Pi works too.
+            </p>
+          </div>
+
+          <div class="install reveal">
+            <div
+              class="tabs install-tabs"
+              role="tablist"
+              aria-label="Install method"
+            >
+              <button
+                role="tab"
+                id="tab-docker"
+                aria-selected="true"
+                aria-controls="panel-docker"
+              >
+                Docker
+              </button>
+              <button
+                role="tab"
+                id="tab-compose"
+                aria-selected="false"
+                aria-controls="panel-compose"
+                tabindex="-1"
+              >
+                Compose
+              </button>
+              <button
+                role="tab"
+                id="tab-source"
+                aria-selected="false"
+                aria-controls="panel-source"
+                tabindex="-1"
+              >
+                From source
+              </button>
+            </div>
+
+            <div
+              class="install-panel"
+              id="panel-docker"
+              role="tabpanel"
+              aria-labelledby="tab-docker"
+            >
+              <div class="terminal">
+                <button
+                  class="copy"
+                  type="button"
+                  data-copy-target="cmd-docker"
+                >
+                  <span class="copy-label">Copy</span>
+                </button>
+                <pre><code id="cmd-docker">docker run -d --name cocode --restart unless-stopped \
+  -p 3030:3030 \
+  -v cocode-data:/data \
+  -e SQLITE_URI=sqlite:///data/cocode.db \
+  ghcr.io/itchyparrot53/cocode:edge</code></pre>
+              </div>
+              <p class="install-note">
+                Pads are saved to the <code>cocode-data</code> volume. To
+                upgrade, remove the container and run the command again.
+              </p>
+            </div>
+
+            <div
+              class="install-panel"
+              id="panel-compose"
+              role="tabpanel"
+              aria-labelledby="tab-compose"
+              hidden
+            >
+              <div class="terminal">
+                <button
+                  class="copy"
+                  type="button"
+                  data-copy-target="cmd-compose"
+                >
+                  <span class="copy-label">Copy</span>
+                </button>
+                <pre><code id="cmd-compose">curl -O https://raw.githubusercontent.com/itchyparrot53/cocode/main/docker-compose.release.yml
+docker compose -f docker-compose.release.yml up -d</code></pre>
+              </div>
+              <p class="install-note">
+                Set <code>COCODE_VERSION</code> to pin a release. Settings go in
+                a <code>.env</code> file next to the Compose file.
+              </p>
+            </div>
+
+            <div
+              class="install-panel"
+              id="panel-source"
+              role="tabpanel"
+              aria-labelledby="tab-source"
+              hidden
+            >
+              <div class="terminal">
+                <button
+                  class="copy"
+                  type="button"
+                  data-copy-target="cmd-source"
+                >
+                  <span class="copy-label">Copy</span>
+                </button>
+                <pre><code id="cmd-source">git clone https://github.com/itchyparrot53/cocode.git
+cd cocode
+docker compose up -d --build</code></pre>
+              </div>
+              <p class="install-note">
+                For development, <code>make setup</code> then
+                <code>make server</code> and <code>make web</code>. See the
+                <a href="https://github.com/itchyparrot53/cocode#development"
+                  >README</a
+                >.
+              </p>
+            </div>
+
+            <p class="install-open">
+              Then open <code>http://localhost:3030</code> and click
+              <strong>New pad</strong>.
+            </p>
+          </div>
+
+          <div class="selfhost-grid">
+            <div class="config reveal">
+              <h3>Settings</h3>
+              <p class="muted">
+                All optional. Set them with <code>-e</code> or in
+                <code>.env</code>.
+              </p>
+              <dl>
+                <div>
+                  <dt><code>SQLITE_URI</code></dt>
+                  <dd>Save pads across restarts. Needed for passwords.</dd>
+                </div>
+                <div>
+                  <dt><code>EXPIRY_DAYS</code></dt>
+                  <dd>Days an idle pad stays in memory. Default 1.</dd>
+                </div>
+                <div>
+                  <dt><code>RETENTION_DAYS</code></dt>
+                  <dd>
+                    Delete saved pads unedited for this long. Default 0, keep
+                    forever.
+                  </dd>
+                </div>
+                <div>
+                  <dt><code>MAX_DOC_CHARS</code></dt>
+                  <dd>Largest pad, in characters. Default about a million.</dd>
+                </div>
+                <div>
+                  <dt><code>MAX_DOCUMENTS</code></dt>
+                  <dd>Most pads in memory at once. Default 10,000.</dd>
+                </div>
+                <div>
+                  <dt><code>PORT</code></dt>
+                  <dd>Port to listen on. Default 3030.</dd>
+                </div>
+              </dl>
+            </div>
+            <div class="arch reveal">
+              <h3>How it fits together</h3>
+              <pre
+                class="arch-diagram mono"
+                aria-label="Browser connects over one WebSocket per pad to the Rust server, which keeps pads in memory and optionally in SQLite."
+              ><span class="a-node">Browser</span>
+<span class="a-dim">  Monaco · WebAssembly OT</span>
+<span class="a-dim">        │</span>  <span class="a-label">WebSocket per pad</span>
+<span class="a-dim">        ▼</span>
+<span class="a-node">Rust server</span>
+<span class="a-dim">  warp · tokio · argon2</span>
+<span class="a-dim">        │</span>
+<span class="a-dim">        ├──</span> in-memory pads
+<span class="a-dim">        └──</span> <span class="a-live">/data/cocode.db</span></pre>
+              <ul class="links">
+                <li>
+                  <a
+                    href="https://github.com/itchyparrot53/cocode/blob/main/docs/DEPLOYMENT.md"
+                    >Deployment guide</a
+                  ><span>HTTPS with Caddy or nginx, backups, upgrades</span>
+                </li>
+                <li>
+                  <a
+                    href="https://github.com/itchyparrot53/cocode/blob/main/docs/ARCHITECTURE.md"
+                    >Architecture</a
+                  ><span>The sync protocol, start to finish</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section class="section" id="faq" aria-labelledby="faq-title">
+        <div class="container narrow">
+          <div class="section-head center">
+            <h2 class="h2" id="faq-title">
+              <span>Questions.</span>
+              <span class="h2-mono">Short answers.</span>
+            </h2>
+          </div>
+          <div class="faq reveal">
+            <details>
+              <summary>Is it free?</summary>
+              <p>
+                Yes. CoCode is MIT licensed, with no paid tier and nothing held
+                back.
+              </p>
+            </details>
+            <details>
+              <summary>Is there a hosted version?</summary>
+              <p>
+                No. CoCode is made to run on your own server, so your code never
+                sits on anyone else's.
+              </p>
+            </details>
+            <details>
+              <summary>Does everyone need an account?</summary>
+              <p>
+                No. Anyone with a pad's link can edit it. People get a random
+                name until they set their own, and they can lock a pad with a
+                password.
+              </p>
+            </details>
+            <details>
+              <summary>Are pads saved?</summary>
+              <p>
+                When <code>SQLITE_URI</code> is set, which the Docker command
+                above and Compose both do, pads survive restarts. Without it,
+                pads live in memory and idle ones are cleared after a day.
+              </p>
+            </details>
+            <details>
+              <summary>How safe is a password-protected pad?</summary>
+              <p>
+                The server stores only a salted argon2 hash and rate-limits
+                guesses. Changing the password asks everyone inside to enter the
+                new one. Serve CoCode over HTTPS so passwords aren't sent in
+                plain text.
+              </p>
+            </details>
+            <details>
+              <summary>How big can a pad get?</summary>
+              <p>
+                About a million characters by default
+                (<code>MAX_DOC_CHARS</code>). A paste that goes over is undone
+                with a message, and the pad carries on.
+              </p>
+            </details>
+            <details>
+              <summary>Will it work behind my reverse proxy?</summary>
+              <p>
+                Yes, as long as it passes WebSockets through. The
+                <a
+                  href="https://github.com/itchyparrot53/cocode/blob/main/docs/DEPLOYMENT.md"
+                  >deployment guide</a
+                >
+                has Caddy and nginx examples.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- CTA -->
+      <section class="section cta" aria-labelledby="cta-title">
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="container center">
+          <svg class="cta-mark reveal" viewBox="0 0 256 256" aria-hidden="true">
+            <rect
+              x="16"
+              y="40"
+              width="224"
+              height="200"
+              rx="72"
+              fill="#1b1b1f"
+            />
+            <circle cx="184" cy="28.8" r="20.8" fill="#c6f36b" />
+            <rect
+              x="80"
+              y="96"
+              width="28.8"
+              height="64"
+              rx="9.6"
+              fill="#c6f36b"
+            />
+            <rect
+              x="147.2"
+              y="96"
+              width="28.8"
+              height="64"
+              rx="9.6"
+              fill="#c6f36b"
+            />
+            <rect
+              x="100"
+              y="184"
+              width="56"
+              height="16"
+              rx="8"
+              fill="#c6f36b"
+            />
+          </svg>
+          <h2 class="display display-sm" id="cta-title">
+            <span class="display-sans">Your server. Your pads.</span>
+            <span class="display-mono">Open source.</span>
+          </h2>
+          <div class="hero-buttons">
+            <a class="btn btn-primary btn-lg" href="#self-host">Get started</a>
+            <a
+              class="btn btn-ghost btn-lg"
+              href="https://github.com/itchyparrot53/cocode"
+            >
+              Star on GitHub
+              <span class="star-count" data-stars hidden></span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <a class="brand" href="#top" aria-label="CoCode home">
+            <svg class="brand-mark" viewBox="0 0 256 256" aria-hidden="true">
+              <rect
+                x="16"
+                y="40"
+                width="224"
+                height="200"
+                rx="72"
+                fill="#1b1b1f"
+              />
+              <circle cx="184" cy="28.8" r="20.8" fill="#c6f36b" />
+              <rect
+                x="80"
+                y="96"
+                width="28.8"
+                height="64"
+                rx="9.6"
+                fill="#c6f36b"
+              />
+              <rect
+                x="147.2"
+                y="96"
+                width="28.8"
+                height="64"
+                rx="9.6"
+                fill="#c6f36b"
+              />
+              <rect
+                x="100"
+                y="184"
+                width="56"
+                height="16"
+                rx="8"
+                fill="#c6f36b"
+              />
+            </svg>
+            <span class="brand-word">CoCode</span>
+          </a>
+          <p>Write code together. Just share the link.</p>
+        </div>
+        <nav class="footer-cols" aria-label="Footer">
+          <div>
+            <h3>Product</h3>
+            <a href="#features">Features</a>
+            <a href="#coco">Coco</a>
+            <a href="#self-host">Self-host</a>
+            <a href="#faq">FAQ</a>
+          </div>
+          <div>
+            <h3>Docs</h3>
+            <a href="https://github.com/itchyparrot53/cocode#readme">README</a>
+            <a
+              href="https://github.com/itchyparrot53/cocode/blob/main/docs/DEPLOYMENT.md"
+              >Deployment</a
+            >
+            <a
+              href="https://github.com/itchyparrot53/cocode/blob/main/docs/ARCHITECTURE.md"
+              >Architecture</a
+            >
+            <a
+              href="https://github.com/itchyparrot53/cocode/blob/main/docs/brand/BRAND.md"
+              >Brand kit</a
+            >
+            <a
+              href="https://github.com/itchyparrot53/cocode/blob/main/CHANGELOG.md"
+              >Changelog</a
+            >
+          </div>
+          <div>
+            <h3>Project</h3>
+            <a href="https://github.com/itchyparrot53/cocode">GitHub</a>
+            <a href="https://github.com/itchyparrot53/cocode/issues">Issues</a>
+            <a href="https://github.com/itchyparrot53/cocode/discussions"
+              >Discussions</a
+            >
+            <a
+              href="https://github.com/itchyparrot53/cocode/blob/main/SECURITY.md"
+              >Security</a
+            >
+          </div>
+        </nav>
+      </div>
+      <div class="container footer-base">
+        <p>
+          Open source under the
+          <a href="https://github.com/itchyparrot53/cocode/blob/main/LICENSE"
+            >MIT licence</a
+          >.
+        </p>
+        <p class="mono">no cookies · no analytics · no trackers</p>
+      </div>
+    </footer>
+  </body>
+</html>

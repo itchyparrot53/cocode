@@ -9,3 +9,5 @@ pkg-node
 .gstack
 video/out
 video/public/brand
+site/assets/coco.js
+site/assets/video

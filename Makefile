@@ -1,6 +1,6 @@
 # Common tasks for working on CoCode. Run `make help` for a list.
 
-.PHONY: help setup wasm server web fmt lint test build check docker up down video
+.PHONY: help setup wasm server web fmt lint test build check docker up down video site site-preview
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-8s %s\n", $$1, $$2}'
@@ -49,3 +49,11 @@ down: ## Stop Docker Compose
 
 video: ## Render the explainer video (needs `npm install` in video/)
 	cd video && npm run render
+
+site: ## Rebuild the landing site's Coco bundle (site/assets/coco.js)
+	npx esbuild site/src/coco.ts --bundle --minify --format=iife --target=es2020 --outfile=site/assets/coco.js
+
+site-preview: site ## Serve the landing site at http://localhost:4173
+	mkdir -p site/assets/video
+	cp docs/video/cocode-explainer.mp4 site/assets/video/
+	python3 -m http.server 4173 --bind 127.0.0.1 --directory site

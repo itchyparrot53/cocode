@@ -14,6 +14,10 @@ on:
       - "docs/**"
       - "video/**"
       - ".github/**"
+      - "site/**"
+      - "Makefile"
+      - ".gitignore"
+      - ".prettierignore"
 
 permissions:
   contents: read

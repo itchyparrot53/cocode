@@ -1,0 +1,49 @@
+name: Deploy landing site
+
+# Publishes site/ to https://itchyparrot53.github.io/cocode/.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "docs/video/cocode-explainer.mp4"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The tour video lives in docs/video; copy it in rather than keeping a
+      # second 9 MB copy in the repository.
+      - name: Add the tour video
+        run: |
+          mkdir -p site/assets/video
+          cp docs/video/cocode-explainer.mp4 site/assets/video/
+
+      - name: Drop build sources
+        run: rm -r site/src site/README.md
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
