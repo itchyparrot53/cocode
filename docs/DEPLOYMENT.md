@@ -29,10 +29,11 @@ Images are published to `ghcr.io/itchyparrot53/cocode` for `linux/amd64` and
 ```bash
 docker run -d --name cocode -p 3030:3030 \
   -v cocode-data:/data -e SQLITE_URI=sqlite:///data/cocode.db \
-  ghcr.io/itchyparrot53/cocode:latest
+  ghcr.io/itchyparrot53/cocode:edge
 ```
 
-Without `SQLITE_URI`, pads live only in memory and passwords are unavailable.
+Swap `edge` for a pinned release tag such as `v0.1.0` in production. Without
+`SQLITE_URI`, pads live only in memory and passwords are unavailable.
 
 ## Configuration
 
