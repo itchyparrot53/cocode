@@ -16,7 +16,8 @@ function ConnectionStatus({ connection }: ConnectionStatusProps) {
         h="7px"
         rounded="full"
         bg={live ? "lime.500" : "faint"}
-        className={live ? undefined : "breathe"}
+        // B8: the website's soft ring when live; a pulse while reconnecting.
+        className={live ? "live-ring" : "breathe"}
       />
       <Text fontSize="sm" color="muted" display={{ base: "none", md: "block" }}>
         {live ? "Live" : "Reconnecting"}

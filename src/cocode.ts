@@ -988,16 +988,20 @@ function generateNameLabel(id: number, name: string, hue: number) {
       .monaco-editor .remote-name { position: relative; }
       .monaco-editor .remote-name::after {
         position: absolute; left: -2px; bottom: 100%;
-        padding: 1px 5px; border-radius: 4px 4px 4px 0;
-        font: 600 10px/1.4 "Geist Variable", system-ui, sans-serif;
+        padding: 1px 6px; border-radius: 4px 4px 4px 0;
+        font: 600 10px/1.45 "Geist Variable", system-ui, sans-serif;
+        letter-spacing: 0.01em;
         color: #fff; white-space: nowrap; pointer-events: none; z-index: 5;
         transition: opacity 300ms ease;
       }
+      .monaco-editor.vs-dark .remote-name::after { color: #17171b; }
       .monaco-editor .remote-name-idle::after { opacity: 0; }
     `;
     document.head.appendChild(base);
   }
-  const css = `.monaco-editor .remote-name-${id}::after { content: ${JSON.stringify(name)}; background: hsl(${hue}, 70%, 42%); }`;
+  // B4: in dark mode, a lighter pill with dark ink, as on the website.
+  const css = `.monaco-editor .remote-name-${id}::after { content: ${JSON.stringify(name)}; background: hsl(${hue}, 70%, 42%); }
+    .monaco-editor.vs-dark .remote-name-${id}::after { background: hsl(${hue}, 70%, 64%); }`;
   let style = nameStyles.get(id);
   if (!style) {
     style = document.createElement("style");
@@ -1027,6 +1031,7 @@ function generateCssStyles(hue: number) {
       }
       .monaco-editor.vs-dark .remote-cursor-${hue} {
         border-left-color: hsl(${hue}, 85%, 65%);
+        box-shadow: -1px 0 8px hsla(${hue}, 85%, 65%, 0.55);
       }
     `;
     const element = document.createElement("style");

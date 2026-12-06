@@ -43,24 +43,33 @@ export function generateId(now = new Date()): string {
   return `${date}-${pick(modifiers)}-${pick(things)}`;
 }
 
+/** What's at a pad ID on this server, as far as the welcome page can tell. */
+export type PadStatus = "new" | "in-use" | "locked" | "unknown";
+
+/** Asks the server whether a pad exists, without joining it. */
+export async function checkPad(id: string): Promise<PadStatus> {
+  try {
+    const response = await fetch(`/api/text/${encodeURIComponent(id)}`);
+    // 401 and 429 mean a locked pad exists; any text means it's in use.
+    if (response.status === 401 || response.status === 429) return "locked";
+    if (!response.ok) return "unknown";
+    return (await response.text()) === "" ? "new" : "in-use";
+  } catch {
+    return "unknown";
+  }
+}
+
 /**
  * Generates a pad ID that isn't already in use on this server, so New pad
- * never drops someone into another person's pad. Gives up checking after a
- * few tries or if the server can't be asked, and returns the last ID.
+ * never drops someone into another person's pad. Tries `first` before
+ * generating others. Gives up checking after a few tries or if the server
+ * can't be asked, and returns the last ID.
  */
-export async function generateFreeId(): Promise<string> {
-  let id = generateId();
+export async function generateFreeId(first = generateId()): Promise<string> {
+  let id = first;
   for (let attempt = 0; attempt < 5; attempt++) {
-    try {
-      const response = await fetch(`/api/text/${encodeURIComponent(id)}`);
-      // 401 and 429 mean a locked pad exists; any text means it's in use.
-      if (response.ok && (await response.text()) === "") return id;
-      if (!response.ok && response.status !== 401 && response.status !== 429) {
-        return id;
-      }
-    } catch {
-      return id;
-    }
+    const status = await checkPad(id);
+    if (status === "new" || status === "unknown") return id;
     id = generateId();
   }
   return id;

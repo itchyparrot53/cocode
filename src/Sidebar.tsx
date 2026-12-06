@@ -27,6 +27,8 @@ import {
 import User from "./User";
 import type { UserInfo } from "./cocode";
 import languages from "./languages.json";
+import Mascot from "./mascot/Mascot";
+import type { Mood } from "./mascot/coco";
 
 export type SidebarProps = {
   language: string;
@@ -41,13 +43,18 @@ export type SidebarProps = {
   onFollow: (id: number | null) => void;
   onChangeName: (name: string) => void;
   onChangeColor: () => void;
+  /** B5: Coco's mood and status line, shown in the desktop sidebar. */
+  coco?: { mood: Mood; text: string; hopKey: number };
 };
 
+// B9: labels in mono, like the website's section labels.
 const labelStyle = {
   display: "block",
-  fontSize: "xs",
-  fontWeight: 500,
-  color: "muted",
+  fontFamily: "mono",
+  fontSize: "11.5px",
+  fontWeight: 400,
+  color: "faint",
+  textTransform: "lowercase",
   mb: 2,
 } as const;
 
@@ -100,7 +107,40 @@ function SidebarContent(props: SidebarProps & { idPrefix: string }) {
         </Stack>
       </Box>
 
-      <Box mt="auto" pb={2}>
+      {props.coco && idPrefix === "sidebar" && (
+        <Flex
+          direction="column"
+          align="center"
+          mt="auto"
+          mb={5}
+          py={3}
+          rounded="container"
+          border="1px solid"
+          borderColor="line"
+          bg="surface"
+        >
+          <Mascot
+            cols={30}
+            fontSize={6.5}
+            mood={props.coco.mood}
+            hopKey={props.coco.hopKey}
+          />
+          <Text
+            mt={2}
+            px={3}
+            fontSize="xs"
+            color="muted"
+            textAlign="center"
+            role="status"
+            aria-live="polite"
+            noOfLines={2}
+          >
+            {props.coco.text}
+          </Text>
+        </Flex>
+      )}
+
+      <Box mt={props.coco && idPrefix === "sidebar" ? 0 : "auto"} pb={2}>
         <HStack spacing={2} mb={4} flexWrap="wrap">
           <Button
             size="sm"

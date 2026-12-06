@@ -35,6 +35,10 @@ type MascotProps = Omit<BoxProps, "fontSize"> & {
   mood?: Mood;
   /** Follow the pointer, react to hover, and hop when clicked. */
   interactive?: boolean;
+  /** Change this number to make Coco hop (B5: someone joined, a share). */
+  hopKey?: number;
+  /** Called when Coco hops, so a field behind him can send a shockwave (A2). */
+  onHop?: () => void;
 };
 
 function mix(a: Rgb, b: Rgb, t: number): string {
@@ -64,6 +68,8 @@ function Mascot({
   fontSize = 11,
   mood = "idle",
   interactive = true,
+  hopKey,
+  onHop,
   ...props
 }: MascotProps) {
   const rows = Math.round(cols / 2);
@@ -73,6 +79,9 @@ function Mascot({
   palette.current = PALETTES[colorMode === "light" ? "light" : "dark"];
   const moodRef = useRef(mood);
   moodRef.current = mood;
+  const onHopRef = useRef(onHop);
+  onHopRef.current = onHop;
+  const hopRef = useRef<() => void>();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -101,15 +110,39 @@ function Mascot({
     const draw = (pose: CocoPose) => {
       const cells = renderCoco(cols, rows, pose);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const face: number[] = [];
       for (let i = 0; i < cells.length; i++) {
         const cell = cells[i];
         if (!cell || cell.a < 0.03) continue;
+        if (cell.kind === "face") {
+          face.push(i);
+          continue;
+        }
         ctx.fillStyle = `rgba(${colorOf(cell, palette.current)},${Math.min(cell.a, 1).toFixed(3)})`;
         ctx.fillText(
           cell.ch,
           (i % cols) * charWidth,
           Math.floor(i / cols) * lineHeight,
         );
+      }
+      // A3: the face is the brightest thing on screen: solid glowing cursor
+      // blocks, as on the website and in the explainer video.
+      if (face.length) {
+        const accent = palette.current.accent.join(",");
+        ctx.save();
+        ctx.shadowColor = `rgba(${accent},0.8)`;
+        ctx.shadowBlur = fontSize * 0.9;
+        for (const i of face) {
+          const cell = cells[i]!;
+          ctx.fillStyle = `rgba(${accent},${Math.min(0.45 + cell.a * 0.6, 1).toFixed(3)})`;
+          ctx.fillRect(
+            (i % cols) * charWidth,
+            Math.floor(i / cols) * lineHeight + lineHeight * 0.06,
+            charWidth + 0.5,
+            lineHeight * 0.94,
+          );
+        }
+        ctx.restore();
       }
     };
 
@@ -161,6 +194,7 @@ function Mascot({
     };
     const onClick = () => {
       const now = performance.now();
+      onHopRef.current?.();
       hopStart = now;
       happyUntil = now + 1400;
       for (let k = 0; k < 9; k++) {
@@ -176,6 +210,7 @@ function Mascot({
         });
       }
     };
+    hopRef.current = onClick;
     if (interactive) {
       window.addEventListener("pointermove", onPointer);
       canvas.addEventListener("click", onClick);
@@ -256,6 +291,7 @@ function Mascot({
     frameId = requestAnimationFrame(tick);
 
     return () => {
+      hopRef.current = undefined;
       cancelAnimationFrame(frameId);
       observer.disconnect();
       window.removeEventListener("pointermove", onPointer);
@@ -263,12 +299,23 @@ function Mascot({
     };
   }, [cols, rows, fontSize, interactive]);
 
+  // Hop when hopKey changes (not on first render).
+  const firstHop = useRef(true);
+  useEffect(() => {
+    if (firstHop.current) {
+      firstHop.current = false;
+      return;
+    }
+    if (hopKey !== undefined) hopRef.current?.();
+  }, [hopKey]);
+
   return (
     <Box display="flex" justifyContent="center" {...props}>
       <canvas
         ref={canvasRef}
         role="img"
         aria-label="Coco, the CoCode mascot"
+        data-coco
         style={{ cursor: interactive ? "pointer" : undefined }}
       />
     </Box>

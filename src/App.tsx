@@ -16,7 +16,7 @@ function App() {
     <Suspense
       fallback={
         <Flex h="100dvh" position="relative" bg="canvas">
-          <PadOverlay mood="sleepy" title="Loading the editor" />
+          <PadOverlay mood="sleepy" title="Loading the editor" field />
         </Flex>
       }
     >

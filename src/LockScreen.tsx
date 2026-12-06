@@ -11,6 +11,7 @@ import {
 import { FormEvent, useEffect, useState } from "react";
 
 import type { AuthError } from "./cocode";
+import CodeField from "./fx/CodeField";
 import Mascot from "./mascot/Mascot";
 
 type LockScreenProps = {
@@ -58,9 +59,13 @@ function LockScreen({
       align="center"
       justify="center"
       p={6}
+      overflow="hidden"
     >
+      {/* B6: a calm field behind Coco on guard. */}
+      <CodeField calm avoid=".field-avoid" />
       <Box
         as="form"
+        position="relative"
         onSubmit={handleSubmit}
         w="full"
         maxW="360px"
@@ -76,13 +81,14 @@ function LockScreen({
         />
         <Heading
           as="h1"
+          className="field-avoid"
           fontSize="3xl"
           letterSpacing="-0.035em"
           fontWeight={600}
         >
           This pad is locked
         </Heading>
-        <Text color="muted" mt={2}>
+        <Text color="muted" mt={2} className="field-avoid">
           Enter its password to open it.
         </Text>
         <Text
@@ -101,6 +107,7 @@ function LockScreen({
         </Text>
         <Input
           id="pad-password"
+          className="field-avoid"
           type="password"
           variant="pill"
           size="lg"
@@ -126,6 +133,7 @@ function LockScreen({
         )}
         <Button
           type="submit"
+          className="field-avoid"
           variant="primary"
           size="lg"
           w="full"

@@ -9,15 +9,21 @@ import {
   Text,
   Tooltip,
   useColorMode,
+  useColorModeValue,
   useToast,
 } from "@chakra-ui/react";
 import Editor from "@monaco-editor/react";
 import { editor } from "monaco-editor/esm/vs/editor/editor.api";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PiLinkBold, PiMoonBold, PiSunBold } from "react-icons/pi";
 import useLocalStorageState from "use-local-storage-state";
 
 import exampleCode from "../cocode-server/src/pad.rs?raw";
+import CommandPalette, {
+  Command,
+  PaletteButton,
+  usePaletteShortcut,
+} from "./CommandPalette";
 import ConnectionStatus, { Connection } from "./ConnectionStatus";
 import LockScreen from "./LockScreen";
 import PadOverlay from "./PadOverlay";
@@ -26,12 +32,16 @@ import ReadCodeConfirm from "./ReadCodeConfirm";
 import Sidebar, { MobileMenu, SidebarProps } from "./Sidebar";
 import { Avatar } from "./User";
 import CoCode, { AuthError, LockState, Notice, UserInfo } from "./cocode";
+import BrandMark from "./fx/BrandMark";
+import { burstFrom } from "./fx/burst";
 import { LANGUAGE_NAMES, detectLanguage, fileNameFor } from "./languageInfo";
 import languages from "./languages.json";
+import type { Mood } from "./mascot/coco";
 import "./monacoSetup";
 import { DARK_THEME, LIGHT_THEME, defineThemes } from "./monacoThemes";
 import { generateName, isLegacyName } from "./names";
-import { useRecentPads } from "./recentPads";
+import { timeAgo, useRecentPads } from "./recentPads";
+import { generateFreeId } from "./useHash";
 
 function getWsUri(id: string) {
   const url = new URL(`api/socket/${id}`, window.location.href);
@@ -65,7 +75,7 @@ function Pad({ id }: PadProps) {
   });
   const [editor, setEditor] = useState<editor.IStandaloneCodeEditor>();
   const client = useRef<CoCode>();
-  const { touch, setLocked } = useRecentPads();
+  const { pads, touch, setLocked } = useRecentPads();
   const [lock, setLock] = useState<LockState>({
     locked: false,
     available: false,
@@ -82,6 +92,22 @@ function Pad({ id }: PadProps) {
   const [storageNote, setStorageNote] = useState("Changes sync live.");
   const languageRef = useRef(language);
   languageRef.current = language;
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const shareRef = useRef<HTMLButtonElement>(null);
+  const burstColor = useColorModeValue("#86b32e", "#c6f36b");
+  // B5: Coco's moment-to-moment news (someone joined, link copied) and hops.
+  const [news, setNews] = useState<string | null>(null);
+  const [hopKey, setHopKey] = useState(0);
+  const newsTimer = useRef(0);
+  const announce = (text: string) => {
+    setNews(text);
+    setHopKey((k) => k + 1);
+    window.clearTimeout(newsTimer.current);
+    newsTimer.current = window.setTimeout(() => setNews(null), 4000);
+  };
+  const knownUsers = useRef<Record<number, UserInfo> | null>(null);
+
+  usePaletteShortcut(() => setPaletteOpen((open) => !open));
 
   const documentUrl = `${window.location.origin}${window.location.pathname}#${id}`;
 
@@ -169,6 +195,25 @@ function Pad({ id }: PadProps) {
     }
   }, [connection, name, hue]);
 
+  // B5: tell Coco when people come and go (not for the people already here
+  // when you arrive).
+  useEffect(() => {
+    const before = knownUsers.current;
+    knownUsers.current = users;
+    if (!before) return;
+    const joined = Object.keys(users).filter((id) => !(id in before));
+    const left = Object.keys(before).filter((id) => !(id in users));
+    if (joined.length) announce(`${users[Number(joined[0])].name} joined`);
+    else if (left.length) announce(`${before[Number(left[0])].name} left`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [users]);
+  useEffect(() => {
+    if (connection !== "connected") knownUsers.current = null;
+    else if (!knownUsers.current) knownUsers.current = users;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connection]);
+  useEffect(() => () => window.clearTimeout(newsTimer.current), []);
+
   function handleLanguageChange(language: string) {
     setLanguage(language);
     touch(id, language);
@@ -192,7 +237,22 @@ function Pad({ id }: PadProps) {
   }
 
   async function handleCopy() {
-    await navigator.clipboard.writeText(documentUrl);
+    try {
+      await navigator.clipboard.writeText(documentUrl);
+    } catch {
+      // Some browsers refuse the clipboard; show the link to copy by hand.
+      toast({
+        title: "Couldn't copy the link",
+        description: documentUrl,
+        status: "warning",
+        duration: 8000,
+        isClosable: true,
+      });
+      return;
+    }
+    // B3: a burst of glyphs from Share, and Coco hops.
+    burstFrom(shareRef.current, burstColor);
+    announce("Link copied. Send it over.");
     toast({
       title: "Link copied",
       description: "Anyone with this link can edit the pad.",
@@ -301,7 +361,102 @@ function Pad({ id }: PadProps) {
       if (name.length > 0) setName(name);
     },
     onChangeColor: () => setHue(generateHue()),
+    coco: cocoStatus(),
   };
+
+  /** B5: Coco's mood and line in the sidebar, from the pad's state. */
+  function cocoStatus(): { mood: Mood; text: string; hopKey: number } {
+    const followed = following !== null ? users[following]?.name : null;
+    if (connection !== "connected")
+      return { mood: "sleepy", text: "Reconnecting to the server…", hopKey };
+    if (news) return { mood: "idle", text: news, hopKey };
+    if (followed)
+      return { mood: "idle", text: `Following ${followed}.`, hopKey };
+    if (lock.locked)
+      return { mood: "guard", text: "Locked with a password.", hopKey };
+    return {
+      mood: "idle",
+      text: others.length
+        ? "All changes synced."
+        : "Share the link to code together.",
+      hopKey,
+    };
+  }
+
+  // B2: the pad's command palette.
+  const commands = useMemo<Command[]>(
+    () => [
+      { label: "Copy the link", hint: "share", run: handleCopy },
+      {
+        label: "Download",
+        hint: fileNameFor(id, language),
+        run: handleDownload,
+      },
+      {
+        label: "Load the example code",
+        hint: "rust",
+        run: () => handleLoadSample(false),
+      },
+      ...others.map(([userId, info]) =>
+        following === Number(userId)
+          ? {
+              label: `Stop following ${info.name}`,
+              hint: "follow",
+              run: () => handleFollow(null),
+            }
+          : {
+              label: `Follow ${info.name}`,
+              hint: "follow",
+              run: () => handleFollow(Number(userId)),
+            },
+      ),
+      {
+        label: "Pick a new colour",
+        hint: "you",
+        run: () => setHue(generateHue()),
+      },
+      {
+        label:
+          colorMode === "dark" ? "Switch to light mode" : "Switch to dark mode",
+        hint: "theme",
+        run: toggleColorMode,
+      },
+      {
+        label: "New pad",
+        hint: "fresh link",
+        run: async () => {
+          window.location.hash = await generateFreeId();
+        },
+      },
+      {
+        label: "Back to home",
+        hint: "/",
+        run: () => {
+          window.location.href = homeHref();
+        },
+      },
+      ...languages.map((lang) => ({
+        label: `Language: ${lang}`,
+        hint: lang === language ? "current" : "language",
+        keywords: "language syntax highlight",
+        searchOnly: true,
+        run: () => handleLanguageChange(lang),
+      })),
+      ...pads
+        .filter((pad) => pad.id !== id)
+        .map((pad) => ({
+          label: `Open ${pad.id}`,
+          hint: `recent · ${timeAgo(pad.lastOpened)}`,
+          keywords: "recent pad",
+          searchOnly: true,
+          run: () => {
+            window.location.hash = pad.id;
+          },
+        })),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [id, language, users, following, colorMode, pads],
+  );
 
   return (
     <Flex direction="column" h="100dvh" overflow="hidden" bg="canvas">
@@ -315,14 +470,23 @@ function Pad({ id }: PadProps) {
         gap={4}
       >
         <HStack spacing={2.5} minW={0}>
+          {/* B1 */}
           <Link
             href={homeHref()}
+            aria-label="CoCode home"
+            display="flex"
+            alignItems="center"
+            gap={2}
             fontWeight={600}
             letterSpacing="-0.03em"
             fontSize="17px"
             _hover={{ textDecoration: "none", opacity: 0.7 }}
           >
-            CoCode
+            <BrandMark size={22} />
+            {/* On phones the mark alone links home, leaving room for the ID. */}
+            <Text as="span" display={{ base: "none", sm: "inline" }}>
+              CoCode
+            </Text>
           </Link>
           <Text color="faint" aria-hidden>
             /
@@ -355,6 +519,7 @@ function Pad({ id }: PadProps) {
             onSetPassword={(password) => client.current?.setPassword(password)}
           />
           <Button
+            ref={shareRef}
             size="sm"
             variant="primary"
             leftIcon={<Icon as={PiLinkBold} />}
@@ -362,6 +527,7 @@ function Pad({ id }: PadProps) {
           >
             Share
           </Button>
+          <PaletteButton onClick={() => setPaletteOpen(true)} />
           <MobileMenu {...sidebarProps} />
           <IconButton
             size="sm"
@@ -414,6 +580,7 @@ function Pad({ id }: PadProps) {
               mood="idle"
               title="This pad is empty"
               hint="Start typing, or share the link and code together."
+              tips
             />
           )}
           {auth && (
@@ -437,6 +604,9 @@ function Pad({ id }: PadProps) {
               bracketPairColorization: { enabled: false },
               matchBrackets: "near",
               renderLineHighlight: "line",
+              // B4: smooth caret movement, like the cursors on the website.
+              cursorBlinking: "smooth",
+              cursorSmoothCaretAnimation: "on",
               scrollbar: {
                 verticalScrollbarSize: 10,
                 horizontalScrollbarSize: 10,
@@ -465,6 +635,12 @@ function Pad({ id }: PadProps) {
           />
         </Box>
       </Flex>
+      <CommandPalette
+        isOpen={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        commands={commands}
+        placeholder="Copy link, language, follow, download…"
+      />
     </Flex>
   );
 }
