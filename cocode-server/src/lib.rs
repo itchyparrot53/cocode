@@ -8,7 +8,6 @@ use std::time::{Duration, SystemTime};
 
 use dashmap::DashMap;
 use log::{error, info, warn};
-use rand::Rng;
 use serde::Serialize;
 use tokio::time;
 use warp::{filters::BoxedFilter, http::StatusCode, ws::Ws, Filter, Rejection, Reply};
@@ -478,8 +477,8 @@ const PERSIST_INTERVAL_JITTER: Duration = Duration::from_secs(1);
 async fn persister(id: String, pad: Arc<Pad>, db: Database) {
     let mut last_version = 0;
     while !pad.killed() {
-        let interval = PERSIST_INTERVAL
-            + rand::thread_rng().gen_range(Duration::ZERO..=PERSIST_INTERVAL_JITTER);
+        let jitter = rand::random_range(0..=PERSIST_INTERVAL_JITTER.as_millis() as u64);
+        let interval = PERSIST_INTERVAL + Duration::from_millis(jitter);
         time::sleep(interval).await;
         let version = pad.version();
         if version > last_version {
