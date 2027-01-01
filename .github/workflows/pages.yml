@@ -38,7 +38,7 @@ jobs:
       - name: Drop build sources
         run: rm -r site/src site/README.md site/IMPROVEMENTS.md
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
 
       - uses: actions/upload-pages-artifact@v3
         with:
